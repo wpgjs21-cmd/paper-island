@@ -24,6 +24,9 @@
   --c-pink-top: #fdd5dc;    --c-pink-light: #f9b1c0;    --c-pink-dark: #d98296;
   --c-purple-top: #c5a5db;  --c-purple-light: #9f7bbf;  --c-purple-dark: #775598;
 
+  --c-orange-top: #ffc48a;  --c-orange-light: #f79f4c;  --c-orange-dark: #d47d2b;   /* 살아나는 섬에서 받는 두 색 */
+  --c-white-top: #ffffff;   --c-white-light: #f6f3ee;   --c-white-dark: #d5d0cb;
+
   /* 색을 바꾸지 않는 고정 종이 */
   --c-paper-top: #fff6df;   --c-paper-light: #f7e8c6;   --c-paper-dark: #e3cd9f;
   --c-kraft-top: #c99b63;   --c-kraft-light: #b58449;   --c-kraft-dark: #946735;
@@ -79,6 +82,13 @@
   --disc-keep: #7bbbe2;     /* 보관함·새 종이 */
   --grain: 1;               /* 종이 결 세기(0이면 없음) */
   --soft: .07;              /* 그림자 번짐 = W x .07 */
+
+  /* 해와 그림자(3~6회, 2026-12-26 프론트가 더함) */
+  --shade: #a88a97;         /* 종이에 곱하는 그림자 */
+  --shade-doll: rgba(74, 44, 66, .34);  /* 그늘에 선 인형에 덧칠 */
+  --light: .62;             /* 색 창이 바닥에 물들이는 세기 */
+  --cloud-white: #fdf6ea;   /* 해를 덮는 구름 */
+  --snail-body: #f6a9b8;    --snail-shell: #fccc4d;     --snail-line: #c9812f;
 
   /* 밤 */
   --night: #26345a;

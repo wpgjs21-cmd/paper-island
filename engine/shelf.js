@@ -34,7 +34,7 @@
     var k = $('keepcard'), can = P.canPut();
     k.hidden = page > 0; k.classList.toggle('blank', !can); k.setAttribute('aria-disabled', !can);
     if (page) return;
-    if (can) R.mini(k.querySelector('canvas'), S.snapshot()); else A.fit(k.querySelector('canvas'));
+    if (can) R.mini(k.querySelector('canvas'), PI.sun.look(S.snapshot(), S.sun)); else A.fit(k.querySelector('canvas'));
   }
   function tools() { $('sh-prev').hidden = !page; $('sh-next').hidden = next < 0; $('sh-undo').hidden = !thrown; $('sh-toss').hidden = !tidy; $('sh-fresh').hidden = tidy; }
   async function reload() { var me = ++turn; items = await Store.listWorks(); if (me === turn) await fill(); }
@@ -56,16 +56,17 @@
     frame(); tools(); show = got;
     for (i = 0; i < got.length; i++) {
       var b = document.createElement('button'); b.className = 'paper work'; b.dataset.work = i; b.setAttribute('aria-label', '넣어 둔 작품'); b.innerHTML = '<canvas></canvas>'; g.appendChild(b);
-      R.mini(b.firstChild, S.parse(got[i]));
+      R.mini(b.firstChild, look(got[i]));
       if (i % 4 === 3) { await new Promise(function (ok) { requestAnimationFrame(ok); }); if (me !== turn) return; }
     }
   }
+  function look(w) { var p = S.parse(w); return PI.sun.look(p, p.sun); }
   function zoom(w) {
     big = w; $('sh-big').hidden = !w;
-    if (w) { R.mini($('sh-big').querySelector('canvas'), S.parse(w)); PI.ui.appear($('sh-big')); }
+    if (w) { R.mini($('sh-big').querySelector('canvas'), look(w)); PI.ui.appear($('sh-big')); }
   }
   /** 화면 크기가 바뀌면 처음 장부터 다시 놓는다 */
-  F.resize = function () { if (!on) return; starts = [0]; page = 0; fill(); if (big) R.mini($('sh-big').querySelector('canvas'), S.parse(big)); };
+  F.resize = function () { if (!on) return; starts = [0]; page = 0; fill(); if (big) R.mini($('sh-big').querySelector('canvas'), look(big)); };
 
   F.press = async function (el) {
     var id = el.id;

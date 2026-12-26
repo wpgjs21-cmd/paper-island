@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   var PI = window.PI, I = PI.iso, cfg = PI.config, S = PI.scene, R = PI.render, V = PI.voice, G = PI.pic, C = PI.css, A = PI.art, T = PI.paper, Store = window.PaperStore;
-  var M = PI.night = { on: false, step: 0, count: 0 }, run = 0, timers = [], cv, c, dpr, W, H, near = null, boat = null, tiles = [], mine = -1, farK = 0, stop = null, said = false, dropStop = null, waits = 0;
+  var M = PI.night = { on: false, step: 0, count: 0 }, run = 0, timers = [], cv, c, dpr, W, H, near = null, boat = null, tiles = [], mine = -1, farK = 0, stop = null, said = {}, dropStop = null, waits = 0, eye = { s: 1, x: 0, y: 0 }, sparks = [], signs = [], smokeAt = 0;
+  var NEXT = { 1: 'inside', 2: 'snail', 3: 'sun', 4: 'hide', 5: 'color', 6: 'real' };
   var SPOT = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2], [3, 0], [3, 1], [3, 2]], STEP = 6.36, MINI = 64;
   var $ = function (id) { return document.getElementById(id); };
   function later(ms, fn) { var me = run; timers.push(setTimeout(function () { if (me === run) fn(); }, ms)); }
@@ -20,20 +21,28 @@
   /** 그려진 곳만 짙은 남색으로 물들이고, 문·창에 불을 켠다. q에는 그 놀이판의 좌표가 걸려 있다 */
   function dusk(q, w, h, lamp, spot) {
     shade(q);
-    var u = R.L.W, holes = R.lights();
+    var u = R.L.W, holes = R.lights(), here = !!lamp, W0 = PI.alive;
+    if (here) glows(q, u);
     holes.forEach(function (p) {
+      var lit = here && W0.glow(p.b), tone = lit ? lit.color : C('glow'); if (here && W0.off[p.b.x + ',' + p.b.y]) return;
       var x = 0, y = 0; p.forEach(function (a) { x += a[0] / p.length; y += a[1] / p.length; });
-      var g = q.createRadialGradient(x, y, 0, x, y, u * .42); g.addColorStop(0, C('glow')); g.addColorStop(1, 'rgba(255,211,107,0)');
-      q.globalAlpha = .4; q.fillStyle = g; q.fillRect(x - u, y - u, 2 * u, 2 * u); q.globalAlpha = .92; q.fillStyle = C('glow'); q.fill(I.path([p], 2)); q.globalAlpha = 1;
+      var g = q.createRadialGradient(x, y, 0, x, y, u * .42); g.addColorStop(0, tone); g.addColorStop(1, 'rgba(255,211,107,0)');
+      q.globalAlpha = .4; q.fillStyle = g; q.fillRect(x - u, y - u, 2 * u, 2 * u); q.globalAlpha = .92; q.fillStyle = tone; q.fill(I.path([p], 2)); q.globalAlpha = 1;
     });
     if (holes.length) return;
     var d = S.doll || spot, a = d ? R.L.at(d.x + .5, d.y + .5, S.standHeight(d)) : lamp ? null : R.L.at(3, 3);
     if (a) G.lantern(q, a[0] + u * .34, a[1] + u * .06, u / 150);
   }
+  /** 가로등과 반딧불의 빛 */
+  function glows(q, u) {
+    function at(x, y, r) { var g = q.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, C('glow')); g.addColorStop(1, 'rgba(255,211,107,0)'); q.globalAlpha = .8; q.fillStyle = g; q.fillRect(x - r, y - r, 2 * r, 2 * r); q.globalAlpha = 1; }
+    S.pieces.forEach(function (b) { if (b.id === 'lamp') { var a = R.L.at(b.x + .5, b.y + .5, .72); at(a[0], a[1], u * .75); } });
+    PI.friend.list.forEach(function (f) { if (f.k === 'firefly') { var a = PI.friend.where(f); at(a[0], a[1] - u * .13, u * .4); } });
+  }
   function shoot() {
     var o = PI.fx.off, q, r = $('boat').getBoundingClientRect(), lit;
     near = canvas(W, H); q = near.getContext('2d'); q.scale(dpr, dpr); q.translate(o[0], o[1]);
-    q.drawImage($('cv'), 0, 0, R.L.w, R.L.h); q.drawImage($('ink'), 0, 0, R.L.w, R.L.h);
+    q.drawImage($('cv'), 0, 0, R.L.w, R.L.h); q.drawImage($('ink'), 0, 0, R.L.w, R.L.h); q.drawImage($('live'), 0, 0, R.L.w, R.L.h);
     dusk(q, R.L.w, R.L.h, true);
     lit = !S.doll && !R.lights().length;
     boat = canvas(220, 160); q = boat.getContext('2d'); q.scale(dpr, dpr); q.translate(10, 14); G.boat(q, { doll: S.doll ? null : {}, dark: true });
@@ -71,7 +80,7 @@
     Object.keys(by).forEach(function (k) {
       var g = by[k]; if (!g.work || g.img || g.root === root) return;
       var w = MINI * 6.5 + 8, h = MINI * 5.7 + 8, e = document.createElement('canvas');
-      var st = S.parse(g.work), was = st.doll; st.doll = null;        // 인형은 지금 판이나 배에만 있다. 옛 판에는 불빛만
+      var st = S.parse(g.work), was = st.doll; st.doll = st.snail = null;        // 인형은 지금 판이나 배에만 있다. 옛 판에는 불빛만
       R.mini(e, st, { w: w, h: h, dpr: 1.5, paint: function (q) { dusk(q, w, h, false, was); g.o = R.L.o.slice(); g.W = R.L.W; } });
       e.size = [w, h]; g.img = e;
     });
@@ -102,12 +111,39 @@
     if (k > 0) others(false);
     if (mine >= 0) {
       var s1 = u / L.W, m = tiles[mine].p, s = mix(1, s1, k), tx = mix(0, ox + m[0] * u - (L.o[0] + o[0]) * s1, k), ty = mix(0, oy + m[1] * u - (L.o[1] + o[1]) * s1, k);
-      c.drawImage(near, tx, ty, W * s, H * s);
+      c.drawImage(near, tx, ty, W * s, H * s); eye = { s: s, x: tx, y: ty }; smoke();
     } else if (k < 1) { c.globalAlpha = 1 - k; c.drawImage(near, 0, 0, W, H); c.globalAlpha = 1; }
     if (k > 0) others(true);
     var bs = mix(1, Math.max(.36, Math.min(.7, u / 110)), k), bx = mix(boat.at[0], Math.max(8, ox + x0 * u - 30), k), by = mix(boat.at[1], Math.min(H - 150 * bs, oy + y1 * u - 90 * bs), k);
-    c.drawImage(boat, bx - 10 * bs, by - 14 * bs, 220 * bs, 160 * bs);
+    c.drawImage(boat, bx - 10 * bs, by - 14 * bs, 220 * bs, 160 * bs); stars();
   }
+
+  /* ---------- 밤에 누르기, 굴뚝 연기 (15번 문서 38~40) ---------- */
+  function onScreen(x, y, z) { var a = R.L.at(x, y, z), o = PI.fx.off; return [eye.x + (a[0] + o[0]) * eye.s, eye.y + (a[1] + o[1]) * eye.s]; }
+  /** 집이 셋이면 굴뚝 연기가 집마다 다른 모양으로 */
+  function smoke() {
+    var l = PI.alive.houses(); if (l.length < 3 || !smokeAt) return; var t = PI.reduced() ? .4 : (performance.now() - smokeAt) / 2600, u = R.L.W * eye.s;
+    l.slice(0, 8).forEach(function (h, n) { var p = onScreen(h.x + .5, h.y + .5, PI.alive.top(h.x, h.y)); for (var i = 0; i < 3; i++) { var k = (t + i / 3 + n * .13) % 1, s = u * (.05 + k * .08); c.save(); c.globalAlpha = Math.sin(k * Math.PI) * .75; c.translate(p[0] + Math.sin(k * 5 + n) * u * .08, p[1] - k * u * .9); c.fillStyle = C('cloud-white'); c.beginPath(); if (n % 3 === 0) c.arc(0, 0, s, 0, 7); else if (n % 3 === 1) { c.arc(-s * .8, 0, s * .7, 0, 7); c.arc(0, -s * .4, s * .9, 0, 7); c.arc(s * .8, 0, s * .7, 0, 7); } else { c.ellipse(0, 0, s * 1.2, s * .7, 0, 0, 7); c.moveTo(-s, 0); c.lineTo(-s * 1.9, -s * .7); c.lineTo(-s * 1.9, s * .7); } c.fill(); c.restore(); } });
+  }
+  var SIGN = [[[-60, 0], [-20, -32], [30, -26], [58, 0], [30, 26], [-20, 32], [-60, 0], [-92, -30], [-92, 30], [-60, 0]], [[-50, 48], [-50, -8], [-68, -8], [0, -62], [68, -8], [50, -8], [50, 48], [-50, 48]], [[-90, -34], [-34, -30], [0, 4], [34, -30], [90, -34], [40, 0], [0, 30], [-40, 0], [-90, -34]]];
+  function spark(x, y, r) { var g = c.createRadialGradient(x, y, 0, x, y, r * 3); g.addColorStop(0, C('glow')); g.addColorStop(1, 'rgba(255,211,107,0)'); c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); c.fillStyle = C('card'); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  function stars() {
+    signs.forEach(function (g) { var l = SIGN[g.n].map(function (p) { return [g.x + p[0] * g.s, g.y + p[1] * g.s]; }), n = Math.max(1, Math.ceil(l.length * g.k)); c.strokeStyle = C('glow'); c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); l.slice(0, n).forEach(function (p, i) { c[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); c.stroke(); l.slice(0, n).forEach(function (p) { spark(p[0], p[1], 4); }); });
+    sparks.forEach(function (p) { spark(p[0], p[1], 5); });
+  }
+  /** 창 좌표. 집이면 불을 끄고 켜고, 친구면 소리로 대답하고, 하늘이면 불씨 */
+  M.tap = function (x, y) {
+    if (!M.on || !near || (M.step === 2 && farK < 1) || $('night').hidden) return; var o = PI.fx.off, bx = (x - eye.x) / eye.s - o[0], by = (y - eye.y) / eye.s - o[1], hit = null, far = 30 / eye.s;
+    if (mine >= 0) R.lights().forEach(function (h) { var cx = 0, cy = 0; h.forEach(function (p) { cx += p[0] / h.length; cy += p[1] / h.length; }); var d = Math.hypot(bx - cx, by - cy); if (d < far || I.inPoly(bx, by, h)) { far = Math.min(far, d); hit = h.b; } });
+    if (hit) { var k = hit.x + ',' + hit.y, off = PI.alive.off; if (off[k]) delete off[k]; else off[k] = true; PI.sfx('tok'); R.all(); frames(function () { shoot(); draw(); }); return; }
+    if (mine >= 0 && PI.friend.answer(bx, by, eye.s)) return;
+    if (y > H * .45) return;
+    sparks.push([x, y]); PI.sfx('xylo', 4 + sparks.length);
+    if (sparks.length > 2) {
+      var g = { n: M.signs = ((M.signs === undefined ? -1 : M.signs) + 1) % 3, x: 0, y: 0, s: Math.min(1, H / 700), k: 0 }; sparks.forEach(function (p) { g.x += p[0] / 3; g.y += p[1] / 3; }); g.x = Math.max(100, Math.min(W - 100, g.x)); g.y = Math.max(75, g.y); sparks = []; signs.push(g); if (signs.length > 4) signs.shift();
+      PI.tween(PI.reduced() ? 0 : 900, function (k) { g.k = k; if (M.on && near) draw(); }, function () { g.k = 1; if (M.on && near) draw(); }); later(200, function () { PI.sfx('chord', 'blue'); });
+    } else draw();
+  };
   function setup() {
     cv = $('n-cv'); var f = A.fit(cv); dpr = Math.min(2, f[3]); W = f[1]; H = f[2]; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); c = cv.getContext('2d');
   }
@@ -115,15 +151,16 @@
   /* ---------- 차례 ---------- */
   M.start = function () {
     if (M.on || PI.intro.on || PI.rain.locked()) return;
-    run++; timers = []; M.on = true; M.late = false; M.step = 1; farK = 0; tiles = []; mine = -1;
-    PI.cards.fold(); PI.rain.reset(); PI.story.cloudGone(); PI.ui.clearHold(); PI.ui.setTool('build'); PI.ui.setView('iso'); PI.coach.hideHand(); V.stop();
+    run++; timers = []; sparks = []; signs = []; eye = { s: 1, x: 0, y: 0 }; smokeAt = 0; PI.alive.off = {}; M.on = true; M.late = false; M.step = 1; farK = 0; tiles = []; mine = -1;
+    PI.cards.fold(); PI.rain.reset(); PI.story.cloudGone(); PI.ui.clearHold(); PI.ui.setTool('build'); PI.ui.setView('iso'); PI.coach.hideHand(); PI.open.stop(); PI.sun.night(true); V.stop();
     load();
     frames(function () {
-      $('night').hidden = false; $('app').classList.add('dark'); setup(); shoot(); draw();
+      $('night').hidden = false; $('app').classList.add('dark'); setup(); shoot(); if (PI.alive.houses().length > 2) puffing(); draw();
       if (!PI.reduced() && $('night').animate) $('night').animate([{ opacity: 0 }, { opacity: 1 }], 900);
       V.say('night_come'); var n = 0; later(cfg.nightNear, function wait() { if (V.busy() && n++ < 40) return later(200, wait); away(); });   // 음성이 끝나지 않아도 8초 뒤에는 간다
     });
   };
+  function puffing() { var me = run, last = 0; smokeAt = performance.now(); PI.sfx('puff'); if (!PI.reduced()) PI.run(function (t) { if (me !== run || !near) return false; if (t - last > 60 && (farK === 0 || farK === 1)) { last = t; draw(); } return performance.now() - smokeAt < 40000; }); }
   function away() {
     M.step = 2;
     stop = PI.tween(PI.reduced() ? 0 : cfg.nightZoom, function (k) { farK = k; draw(); }, function () { stop = null; farK = 1; draw(); });
@@ -140,12 +177,12 @@
   function picture() {
     if (M.step > 3) return;
     if ((V.busy() || PI.keep.busy()) && waits++ < 40) return later(250, picture);   // 말과 저장을 기다리되 10초까지만
-    M.step = 4; var inside = PI.story.visit() === 1, e = $('n-next'), t0 = 0;
-    function show(t) { G.on(e.firstChild, 280, 280, function (q) { G.round(q, inside ? 'inside' : 'rest', t); }); }
+    M.step = 4; var n = PI.story.visit(), what = NEXT[n] || 'rest', inside = n === 1, e = $('n-next'), t0 = 0;
+    function show(t) { G.on(e.firstChild, 280, 280, function (q) { G.round(q, what, t); }); }
     e.hidden = false; show(inside ? .3 : 0); PI.ui.appear(e);
-    if (!inside) return;
-    if (!said) { said = true; V.say('next_inside'); }
-    if (!PI.reduced()) dropStop = PI.run(function (t) { t0 = t0 || t; if (!M.on) return false; var n = (t - t0) / 2200; if (n >= 4) { show(.3); return false; } show(n % 1); return true; });
+    if (what === 'rest') return;                      // 7회부터는 없는 것을 예고하지 않는다. 말없이 쉬는 인형
+    if (!said[what]) { said[what] = true; V.say('next_' + what); }
+    if (inside && !PI.reduced()) dropStop = PI.run(function (t) { t0 = t0 || t; if (!M.on) return false; var n = (t - t0) / 2200; if (n >= 4) { show(.3); return false; } show(n % 1); return true; });
   }
   M.press = async function (el) {
     if (el.id === 'n-sun') { M.end(); return; }
@@ -159,7 +196,7 @@
     if (!M.on) return;
     run++; timers.forEach(clearTimeout); timers = []; if (stop) stop(); if (dropStop) dropStop(); stop = dropStop = null; M.on = false; M.step = 0; near = boat = null; tiles = [];
     V.stop(); ['night', 'n-keep', 'n-sun', 'n-next'].forEach(function (id) { $(id).hidden = true; }); $('n-keep').classList.remove('wait'); $('app').classList.remove('dark'); cv && (cv.width = 0);
-    PI.ui.sync(); PI.coach.release(); PI.cards.resize(); PI.keep.ask();
+    PI.alive.off = {}; R.all(); PI.sun.night(false); PI.ui.sync(); PI.coach.release(); PI.cards.resize(); PI.keep.ask();
   };
   M.resize = function () {
     if (!M.on || M.step < 1) return;

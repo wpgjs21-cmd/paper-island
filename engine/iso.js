@@ -117,6 +117,8 @@
   I.topAt = function (b, u, v) {
     if (b.id === 'roof') { var t = b.r % 2 ? u : v; return .65 * (1 - Math.abs(2 * t - 1)); }
     if (b.id === 'plate') return .12;
+    if (b.id === 'bridge') return .03 + .27 * Math.sin(Math.PI * (b.r % 2 ? u : v));
+    if (b.id === 'dome') return .5 * Math.sqrt(Math.max(0, 1 - 4 * ((u - .5) * (u - .5) + (v - .5) * (v - .5)) / 1.3));
     if (b.id === 'stairs') { var q = [v, 1 - u, 1 - v, u][b.r % 4]; return q > .667 ? .333 : q > .333 ? .667 : 1; }
     return 0;
   };

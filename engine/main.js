@@ -18,12 +18,16 @@
 
   /** 인형 그림을 장면의 인형 자리에 맞춘다. glide면 미끄러지듯 옮긴다 */
   M.syncDoll = function (glide) {
-    var d = S.doll;
-    if (!d) { R.setDoll(null); return; }
-    var to = { x: d.x + .5, y: d.y + .5, z: S.standHeight(d), level: d.z };
-    if (glide && R.view === 'iso' && R.doll.on) PI.input.walkTo(to); else R.setDoll(to);
+    ['doll', 'snail'].forEach(function (who) {
+      var d = S[who];
+      if (!d) { R.setFig(who, null); return; }
+      if (who === 'snail' && PI.open.crawling) return;
+      if (who === 'doll' && PI.alive.walking) return;
+      var to = { x: d.x + .5, y: d.y + .5, z: S.standHeight(d), level: d.z };
+      if (glide && R.view === 'iso' && R[who].on) PI.input.walkTo(to, null, who); else R.setFig(who, to);
+    });
   };
-  M.refresh = function () { R.rebuild(); M.syncDoll(); PI.draw.redraw(); U.sync(); };
+  M.refresh = function () { PI.story.snail(); R.rebuild(); M.syncDoll(); PI.draw.redraw(); U.sync(); PI.alive.settle(); };
 
   PI.on('change', function (w) {
     if (U.sel && !w.keepSel) U.select(null);
@@ -33,7 +37,7 @@
 
   function resize() {
     var b = document.getElementById('board');
-    R.resize(); PI.draw.resize(); X.resize(b); M.syncDoll(); U.thumbs(); U.sync(); PI.shelf.resize(); PI.cards.resize(); PI.story.resize(); PI.intro.resize(); PI.night.resize();
+    R.resize(); PI.live.resize(); PI.draw.resize(); X.resize(b); M.syncDoll(); U.thumbs(); U.sync(); PI.shelf.resize(); PI.cards.resize(); PI.story.resize(); PI.sun.sync(); PI.intro.resize(); PI.night.resize();
   }
 
   /** 첫 손길 뒤에만 말한다. 저장된 섬을 정말 불러왔을 때만 "다시 왔구나" 쪽 문장. 프롤로그 중이면 프롤로그가 말한다 */
@@ -83,7 +87,7 @@
     PI.emit('ready', await load());
     PI.paper.init();
     U.build();
-    R.init($('cv')); PI.draw.init($('ink')); X.init($('fx')); PI.shelf.init(); PI.diag.init($('diag')); PI.coach.init($('hand'));
+    R.init($('cv')); PI.draw.init($('ink')); X.init($('fx')); PI.live.init(); PI.shelf.init(); PI.sun.init(); PI.diag.init($('diag')); PI.coach.init($('hand'));
     PI.input.init($('board'));
     resize();
     new ResizeObserver(resize).observe($('board'));

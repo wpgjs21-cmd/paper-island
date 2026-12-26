@@ -93,7 +93,7 @@
   /** 새 종이 */
   P.fresh = async function (quiet) {
     if (!(await safe(quiet))) return false;
-    S.reset({ pieces: [], doll: null, strokes: [] });
+    S.reset({ pieces: [], doll: null, snail: null, strokes: [] });     // 해는 있던 자리에 그대로 둔다. 달팽이는 refresh에서 빈칸에 다시 놓인다
     P.id = Store.newId(); P.root = null; keptId = copyId = null; inside = moved = false; mine = true;
     lay();
     return true;

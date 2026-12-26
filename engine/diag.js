@@ -79,7 +79,7 @@
   async function restart() {
     if (!PI.booted) return;
     var b = document.getElementById('d-again');
-    if (!sure) { sure = setTimeout(function () { sure = 0; b.textContent = '처음부터 시작'; }, 6000); b.textContent = '한 번 더 누르면 처음부터'; return; }
+    if (!sure) { sure = setTimeout(function () { sure = 0; b.textContent = '처음부터 시작'; }, 6000); b.textContent = '한 번 더 누르면 처음부터 (친구들과 새 종이도 처음으로 돌아갑니다)'; return; }
     clearTimeout(sure); sure = 0; b.textContent = '처음부터 시작';
     PI.intro.stop(); if (S.test) full();
     G.note = '지금 섬을 액자에 넣는 중'; show();

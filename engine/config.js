@@ -53,13 +53,33 @@
     againAfter: 2500, againLong: 5 * 60000, againRest: 10000,          // "또 하기와 달"
     moonAfter: 15 * 60000,  // 화면을 켜 둔 지 이만큼 지나면 배 위에 달
     playedEnough: 8 * 60000,
+
+    /* 3~6회(14번 문서) */
+    openWait: 1000,      // 여는 장면: 손을 뗀 뒤 이만큼 지나 시작
+    snailWalk: 2500, sunRise: 1600, sunHint: 6000,
+    sunGrow: 800, sunAway: 500, sunHit: 60,
+    coverHand: 8000,     // 그림자 예상을 안 고르면 손가락
+    coverMax: 60000, coverRest: 3000, coverSolo: 3000,   // 덮인 채 이만큼 지나고 손을 뗐으면 구름이 저절로 비킨다 / 인형이 없을 때
+    glassShow: 4000, glassFly: 700,
+    snailHigh: .35, snailWide: .42,                      // 칸 기준
+    stampSize: .42, stampGap: .5,
     nightNear: 5000, nightZoom: 1400, nightLook: 2600, nightLoad: 2000, nightKeep: 10000,
+
+    /* 살아나는 섬(15번 문서) */
+    lookAfter: 300,      // 바뀌고 손을 뗀 뒤 섬이 대답하기까지
+    bigMax: 2500, bigWait: 2,            // 큰 반응은 한 번에 하나, 이만큼 안에. 기다리는 것은 둘까지
+    walkStep: 350, xyloStep: 250,
+    rainbowStay: 8000, puddles: 3, puddleStay: 60000, puddleRing: .3,
+    flowersMax: 14, napAfter: 6000,
+    giftAfter: 1000, didAfter: 2500,     // 손 흔들기 → 선물 / 했으면 오는 카드: 손을 뗀 뒤
+    friendHit: 48, friendMin: 6000, friendMax: 12000, friendSize: .5,
+    sfxVolume: .16,
 
     /* 음성 */
     voiceLang: 'ko-KR', voiceRate: .95, voicePitch: 1.1,
     voiceFiles: {},      // 녹음이 생기면 { intro_hello: 'voice/ko/intro_hello.mp3', … }. 없는 키는 기기 음성으로
     /* 한 번(또는 fullVoiceRains번) 들으면 다음에 켰을 때도 되풀이하지 않는 안내. 귀 단추로는 언제나 다시 듣는다 */
-    heardOnce: ['piece_drag_show', 'piece_tap_show', 'view_show', 'draw_show', 'undo_show', 'rain_cloud_invite', 'rain_predict_ask', 'rain_predict_choose', 'rain_predict_kept', 'rain_start', 'rain_stop'],
+    heardOnce: ['piece_drag_show', 'piece_tap_show', 'view_show', 'draw_show', 'undo_show', 'rain_cloud_invite', 'rain_predict_ask', 'rain_predict_choose', 'rain_predict_kept', 'rain_start', 'rain_stop', 'rain_predict_snail', 'sun_move_show', 'shadow_predict_ask', 'stamp_show', 'wow_light', 'wow_walk', 'wow_music', 'wow_rainbow', 'wow_flower', 'friend_ask'],
     voiceGap: 350,       // 이어지는 두 문장 사이
     silentHold: 700,     // 소리가 없을 때 말 한마디 대신 쉬는 시간
     rainVolume: .05,

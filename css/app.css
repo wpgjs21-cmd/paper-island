@@ -22,8 +22,8 @@ html, body, button, canvas { touch-action: none; -webkit-user-select: none; user
 #drawer { grid-area: drawer; }
 #tools { grid-area: tools; }
 #board { grid-area: board; position: relative; }
-#cv, #ink, #fade { position: absolute; inset: 0; width: 100%; height: 100%; }
-#ink, #fade { pointer-events: none; }
+#cv, #ink, #fade, #live, #back { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ink, #fade, #live, #back { pointer-events: none; }
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
 
 /* 단추 */
@@ -84,7 +84,7 @@ button.wide svg { width: 74px; height: 74px; }
 #board:has(#deal:not([hidden])) #note { visibility: hidden; }   /* 카드 옆의 예상 쪽지는 다섯째 카드처럼 보인다 */
 /* 켜는 동안: 판과 단추는 옅고, 배만 물결에 흔들린다 */
 #drawer, #tools, #cv, #ink { transition: opacity .3s; }
-.waiting #drawer, .waiting #tools, .waiting #cv, .waiting #ink { opacity: .3; }
+.waiting #drawer, .waiting #tools, .waiting #cv, .waiting #ink, .waiting #live { opacity: .3; }
 /* 프롤로그의 바다 */
 #sea { position: fixed; inset: 0; background: var(--paper, none) var(--c-blue-light); background-size: 141px; overflow: hidden; }
 #sea canvas, #sea-c { position: absolute; left: -20px; }
@@ -125,6 +125,17 @@ button.wide svg { width: 74px; height: 74px; }
 #sky-sun { left: var(--pad); top: 46px; }   /* 구석 단추의 그림(위쪽 46px) 바로 아래. 눌리는 것은 막지 않는다 */
 #sky svg.on { opacity: 1; }
 
+/* 끌어서 옮기는 해(4회부터). 누르는 자리는 input.js가 재므로 여기서는 아무것도 막지 않는다 */
+#sun { position: absolute; width: 110px; height: 110px; min-width: 0; margin: -55px 0 0 -55px; pointer-events: none; transition: opacity .4s linear, transform .16s ease-out; }
+#sun svg { position: absolute; }
+#sun-in { inset: 0; width: 110px; height: 110px; overflow: visible; filter: drop-shadow(3px 7px 5px var(--shadow)); }
+#sun-cloud { left: -10px; top: 36px; width: 130px; height: 90px; overflow: visible; opacity: 0; translate: 50px 6px; transition: opacity .3s linear, translate .4s ease-out; filter: drop-shadow(2px 5px 4px var(--shadow)); }
+#sun.covered #sun-cloud { opacity: 1; translate: 0 0; }
+#sun.held { transform: scale(1.1); }
+#sun.away { opacity: 0; transform: translateY(-24px) scale(.9); }
+/* 도장: 넓은 알약 */
+.disc.stamp svg { width: 66px; height: 66px; }
+
 /* 보관함 */
 #shelf { position: fixed; inset: 0; z-index: 25; background: var(--paper, none) var(--bg); background-size: 141px; }
 #shelf-in { position: absolute; inset: 0; padding: var(--pad); display: grid; grid-template: "bar bar bar" auto "prev grid next" minmax(0, 1fr) / var(--hit) minmax(0, 1fr) var(--hit); gap: var(--gap) var(--pad); }
@@ -152,6 +163,11 @@ button.wide svg { width: 74px; height: 74px; }
   .set { grid-template-columns: repeat(3, var(--hit)); }
   #undo { grid-column: auto; }
 }
+/* 5회부터 단추가 한 줄씩 늘어난다. 두 줄로는 높이가 모자란 화면은 세 줄로 */
+@media (orientation: landscape) and (max-height: 744px) {
+  .more .set { grid-template-columns: repeat(3, var(--hit)); }
+  .more #undo { grid-column: auto; } .more #stamp { grid-column: auto; }
+}
 /* 세로 화면 */
 @media (orientation: portrait) {
   #app { grid-template: "tools tools" auto "board board" minmax(0, 1fr) "drawer act" auto / minmax(0, 1fr) auto; }
@@ -161,7 +177,8 @@ button.wide svg { width: 74px; height: 74px; }
   #act .wide { grid-column: auto; }
   #drawer .set { grid-template-columns: repeat(auto-fit, var(--hit)); justify-content: center; }
 }
-@media (orientation: portrait) and (max-width: 833px) { #views { grid-template-columns: repeat(4, var(--hit)); } }
+@media (orientation: portrait) { #stamp { grid-column: auto; } }
+@media (orientation: portrait) and (max-width: 833px) { #views { grid-template-columns: repeat(4, var(--hit)); } .more #views { grid-template-columns: repeat(5, var(--hit)); } }
 /* 낮은 가로 화면: 배 위는 놀이판 칸이라 달을 배 오른쪽에. 카드가 펼쳐진 동안에는 카드 줄의 달이 대신한다 */
 @media (orientation: landscape) and (max-height: 760px) {
   #moonup { left: calc(var(--pad) + 206px); bottom: var(--pad); }

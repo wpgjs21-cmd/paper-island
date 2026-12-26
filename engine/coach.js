@@ -3,16 +3,18 @@
   'use strict';
   var PI = window.PI, cfg = PI.config, S = PI.scene, R = PI.render, Q = PI.rain, V = PI.voice;
   var H = PI.coach = { did: { placed: 0, removed: 0, rotated: 0, dollPlaced: false }, said: {} };
-  var first = 0, touched = 0, down = false, rested = false, misses = 0, hint = 0, lookDone = 0, again = 0, anim = null, el = null, explained = false, taught = {}, pointed = 0, ghost = null;
+  var first = 0, touched = 0, down = false, rested = false, misses = 0, hint = 0, lookDone = 0, again = 0, anim = null, el = null, explained = false, taught = {}, pointed = 0, ghost = null, sunHint = 0;
   H.awake = 0;               // 화면이 보이는 채로 켜져 있던 시간(ms)
 
   function once(key) { if (H.said[key] || V.knows(key)) return false; H.said[key] = true; return true; }
 
   H.init = function (hand) { el = hand; el.innerHTML = PI.art.icons.hand; setInterval(tick, 250); };
   /** 이야기가 새로 시작될 때: 권유와 횟수를 처음으로 */
-  H.reset = function () { H.did = { placed: 0, removed: 0, rotated: 0, dollPlaced: false }; H.said = {}; taught = {}; first = touched = performance.now(); rested = explained = false; misses = hint = lookDone = again = pointed = 0; };
+  H.reset = function () { H.did = { placed: 0, removed: 0, rotated: 0, dollPlaced: false }; H.said = {}; taught = {}; first = touched = performance.now(); rested = explained = false; misses = hint = lookDone = again = pointed = sunHint = 0; };
   H.press = function () { PI.story.touch(performance.now()); down = true; rested = false; H.hideHand(); };
   H.release = function () { down = false; touched = performance.now(); PI.story.touch(touched); if (!first) first = touched; };
+  /** 손을 뗀 지 얼마나 됐나(누르고 있으면 0) */
+  H.rest = function () { return down ? 0 : performance.now() - touched; };
   H.started = function () { return !!first; };
 
   /* ---------- 쉴 때 권유: 한 번 쉬는 동안 하나만 ---------- */
@@ -21,7 +23,7 @@
     if (!first || down || !PI.booted || S.test || V.busy() || document.hidden || PI.intro.on || PI.night.on) return;
     var t = performance.now(), rest = t - touched, sinceRain = t - Math.max(touched, Q.endAt);
     /* 예외: 젖은 채 20초 동안 아무것도 안 만지면 볼 곳을 알려 준다(비 한 번에 하나) */
-    if (Q.last === 'wet' && Q.state === 'idle' && !Q.changed && !PI.cards.open && PI.cards.chosen !== 'card_rain_inside' && lookDone !== Q.count && touched < Q.endAt && sinceRain > cfg.restLook) {
+    if (Q.last === 'wet' && Q.state === 'idle' && !Q.changed && !PI.cards.open && PI.cards.chosen !== 'card_rain_inside' && PI.cards.chosen !== 'card_snail_side' && lookDone !== Q.count && touched < Q.endAt && sinceRain > cfg.restLook) {
       lookDone = Q.count; rested = true; showHint(1); return;
     }
     if (PI.story.tick(t, first, touched, rested)) { rested = true; return; }
@@ -47,9 +49,13 @@
   /* ---------- 도움 단추(귀) ---------- */
   H.help = function () {
     rested = true;
-    var card = PI.cards;
+    var card = PI.cards, key = card.chosen;
+    if (PI.sun.asking) { V.say('shadow_predict_ask'); return; }
     if (card.chosen && !card.helped && Q.state !== 'predict') { card.helped = true; V.say(card.chosen); return; }
     if (Q.state === 'predict') { V.say('rain_predict_choose'); return; }
+    /* 고른 카드가 무엇을 다루나. 아니면 켠 뒤 나중에 한 것(비, 해)의 도움 */
+    if (key === 'card_two_floor') { V.say('hint_floor'); H.points(['b-box', 'b-plate']); return; }
+    if (card.isSun(key) || (PI.sun.has() && key !== 'card_snail_side' && PI.sun.movedAt > Q.endAt)) { sunHelp(key); return; }
     if (Q.last) {
       if (Q.sawWet && Q.sawDry && !explained) { explained = true; V.say('rain_explain'); return; }
       showHint(); if (hint === 3) explained = false; return;
@@ -60,6 +66,18 @@
     if (!S.doll) { V.say('doll_place_ask'); demoDoll(); return; }
     V.say('rain_cloud_invite'); point([PI.ui.center('cloud')]);
   };
+  /** 해 도움: 볼 곳 → 견줄 것 → 바꿀 것 → 까닭(해를 두 자리 이상 둔 적이 있을 때만) */
+  function sunHelp(key) {
+    var U = PI.sun, list = key === 'card_color_doll' ? ['line', 'many', 'why'] : ['side', 'high', 'many', 'why'], what = list[sunHint % list.length];
+    if (what === 'why' && !U.many()) { sunHint++; what = list[sunHint % list.length]; }
+    sunHint++; PI.ui.setView('iso');
+    if (what === 'why') { V.say('shadow_explain'); return; }
+    if (what === 'line') { V.say('hint_color_line'); var g = S.pieces.find(function (b) { return S.def(b).glass; }); point([U.center(), g ? cellPoint([g.x, g.y], g.z + .5) : PI.ui.center('b-glass'), PI.ui.dollPoint()]); }
+    if (what === 'side') { V.say('hint_shadow_side'); var e = PI.shade.longest(); point(e.len ? [U.center(), off(R.L.at(e.x, e.y))] : [U.center()]); }
+    if (what === 'high') { V.say('hint_shadow_high'); var s = (S.sun || 'lh').charAt(0); point([U.center(s + 'l'), U.center(s + 'h')]); }
+    if (what === 'many') { V.say('hint_shadow_many'); point([U.center(), PI.ui.center('parts'), PI.ui.dollPoint()]); }
+  }
+  H.demoSun = function () { PI.ui.setView('iso'); drag(PI.sun.center(), PI.sun.center((S.sun || 'lh').charAt(0) + ((S.sun || 'lh').charAt(1) === 'h' ? 'l' : 'h'))); };
   function showHint(n) {
     hint = n || hint % 3 + 1;
     if (hint === 1) { V.say('hint_look_drops'); if (Q.slow()) return; }
@@ -109,6 +127,7 @@
     taught[key] = (taught[key] | 0) + 1; rested = true;
     if (taught[key] <= 2) V.say(key);
     if (key === 'roof_show') demoRoof();
+    if (key === 'sun_move_show') H.demoSun();
   };
   /** 빈칸에 벽(상자)을 먼저 놓고 그 위에 지붕을 얹는 움직임 한 번. 진짜로 놓이지는 않는다 */
   function demoRoof() {

@@ -10,6 +10,7 @@
   K.resize = function () { dpr = A.fit(cv)[3]; K.redraw(); };
   /** 선 하나. c에는 그 면의 좌표가 걸려 있다. tone은 같은 색 종이 위에서 묻히지 않게 바꾼 밝기 */
   K.line = function (c, s, tone) {
+    if (s.stamp) { PI.stamp.draw(c, s, tone); return; }
     var p = s.pts, n = p.length;
     c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = C('c-' + s.color + '-' + (tone || 'light')); c.lineWidth = s.w;
     c.beginPath();
@@ -51,6 +52,7 @@
     cur.parts.push(s); cur.at = f;
   }
   function push(x, y) { var p = cur.parts[cur.parts.length - 1].pts, q = toFace(cur.at.m, x, y); if (Math.abs(q[0] - p[p.length - 2]) + Math.abs(q[1] - p[p.length - 1]) >= 1.5) p.push(q[0], q[1]); }
+  K.toFace = toFace;
   K.begin = function (x, y, color) { cur = { color: color, parts: [], raw: [x, y], at: null }; part(R.surface(x, y), x, y); live(2); };
   K.move = function (x, y) {
     if (!cur) return;

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var PI = window.PI, I = PI.iso, S = PI.scene, A = PI.art, T = PI.paper, C = PI.css, K = PI.num;
-  var R = PI.render = { L: null, view: 'iso', wet: { ground: 0, doll: 0, cells: {}, floors: {} } };
+  var R = PI.render = { L: null, view: 'iso', wet: { ground: 0, doll: 0, snail: 0, cells: {}, floors: {} } };
   var cv, ctx, dpr = 1, list = [], full = true, rect = null, sprites = new Map(), polys = new Map();
   var anims = new Map();     // uid → {lift, alpha, angle}
   var veil = new Map();      // uid → 지금 비침 정도(1 = 그대로)
@@ -14,7 +14,12 @@
   var base = {}, plain = false;   // 미리 그려 둔 놀이판(마른 것, 젖은 것) / 작은 그림을 그리는 중
   var veilJob = false;
   /* 인형이 그려지는 자리. on=false면 판 위에 없다. x,y는 칸 좌표(실수), z는 발 높이(실수), level은 층 */
-  var D = R.doll = { on: false, x: 0, y: 0, z: 0, level: 0 };
+  var D = R.doll = { who: 'doll', on: false, x: 0, y: 0, z: 0, level: 0 }, E = R.snail = { who: 'snail', on: false, x: 0, y: 0, z: 0, level: 0 }, FIGS = [D, E];
+  function live() { return FIGS.filter(function (f) { return f.on; }); }
+  /* 해: {on, g: 그림자가 자란 정도, decor: 꾸밈 그림자의 진하기}. 작은 그림은 저마다의 해를 쓴다 */
+  var NONE = { on: false, g: 0, decor: 1 }, own = null;
+  function sky() { return own || PI.sun || NONE; }
+  function lit() { return sky().on && sky().g > 0 && (R.view === 'iso' || R.view === 'top'); }
 
   /* ---------- 다시 그릴 곳 ---------- */
   R.all = function () { full = true; PI.kick(); };
@@ -24,10 +29,17 @@
     var q = { iso: [-.72, -.72, .72, .76], top: [-.22, -.22, 1.22, 1.22], front: [-.22, -1.2, 1.22, 0], side: [-1.22, -1.2, .22, 0] }[L.view];
     return [p[0] + q[0] * W - m, p[1] + q[1] * W - m, p[0] + q[2] * W + m, p[1] + q[3] * W + m];
   }
-  function dollBox() {
-    var L = R.L, k = L.W * (L.view === 'iso' ? 1 : 1 / I.Z), p = L.at(D.x, D.y, D.z);
+  function dollBox(F) {
+    F = F || D;
+    var L = R.L, k = L.W * (L.view === 'iso' ? 1 : 1 / I.Z), p = L.at(F.x, F.y, F.z);
+    if (F === E) { var u = L.W * .3; return [p[0] - u, p[1] - u * 1.3, p[0] + u, p[1] + u * .5]; }
     var w = I.Z * PI.config.dollTall * k, x = w * .56 * PI.config.dollWide;   // 든 팔까지
     return [p[0] - x, p[1] - w * 1.06, p[0] + x, p[1] + w * .2];
+  }
+  /** 다시 그릴 데: 몸과, 해가 나와 있으면 눕힌 그림자까지 */
+  function touch(F) {
+    add(dollBox(F)); if (!lit()) return;
+    var b = PI.shade.boxOf([PI.shade.lying(F.who, F.x, F.y, F.z, 0, sky().g)], function (x, y) { return R.L.at(x, y); }); add([b[0] - 3, b[1] - R.L.W * I.Z * 3, b[2] + 3, b[3] + 3]);
   }
 
   /* ---------- 준비 ---------- */
@@ -53,36 +65,53 @@
   /** 조각이 바뀐 뒤 부른다 */
   R.rebuild = function () {
     var v = R.L.v;
-    polys.clear(); inkWas = inkOf; inkOf = new Map();
+    polys.clear(); PI.shade.clear(); inkWas = inkOf; inkOf = new Map();
     S.strokes.forEach(function (q) { if (typeof q.on === 'number') { if (!inkOf.has(q.on)) inkOf.set(q.on, []); inkOf.get(q.on).push(q); } });
     var at = {}; S.pieces.forEach(function (b) { at[b.x + ',' + b.y + ',' + b.z] = b; });
-    function wall(x, y, z) { var b = at[x + ',' + y + ',' + z], d = b && S.def(b); return d && d.stand && d.stand.inside ? b.uid : 0; }
-    list = S.pieces.map(function (b) {
-      var up = at[b.x + ',' + b.y + ',' + (b.z + 1)], e = { k: v.key(b.x, b.y, b.z), b: b, above: !!up, by: null, box: pieceBox(b) };
+    function wall(x, y, z) { var b = at[x + ',' + y + ',' + z], d = b && S.def(b); return d && d.stand && d.stand.inside && !d.glass ? b.uid : 0; }
+    list = (PI.shade.extra && !own ? S.pieces.concat(PI.shade.extra) : S.pieces).map(function (b) {
+      var up = at[b.x + ',' + b.y + ',' + (b.z + 1)], e = { k: v.key(b.x, b.y, b.z), b: b, above: !!up && !S.def(up).glass, by: null, box: pieceBox(b) };
       /* 위와 두 앞쪽이 모두 막힌 속 조각은 화면에 안 보인다. 막은 셋이 비치지 않는 동안 건너뛴다 */
-      if (R.view === 'iso' && up) { var p = wall(b.x + 1, b.y, b.z), q = wall(b.x, b.y + 1, b.z); if (p && q) e.by = [up.uid, p, q]; }
+      if (R.view === 'iso' && up && !S.def(up).glass) { var p = wall(b.x + 1, b.y, b.z), q = wall(b.x, b.y + 1, b.z); if (p && q) e.by = [up.uid, p, q]; }
       return e;
     }).sort(function (a, b) { return a.k - b.k; });
     var live = new Set(S.pieces.map(function (b) { return b.uid; }));
     veil.forEach(function (_, u) { if (!live.has(u)) { veil.delete(u); over.delete(u); } });
     anims.forEach(function (_, u) { if (!live.has(u)) anims.delete(u); });
     syncVeil();
-    R.all();
+    R.all(); if (PI.live && !plain) PI.live.dirty();
+  };
+  /** 살아 있는 층에 그린 것을 앞 조각과 앞에 선 인형 모양으로 오려 낸다. (x,y,z) = 그것의 발 자리(칸 좌표) */
+  R.mask = function (c, x, y, z) {
+    var cx = Math.floor(x), cy = Math.floor(y), p = new Path2D(), any = false; c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
+    list.forEach(function (e) {
+      var b = e.b; if (b.uid < 0 || b.x < cx || b.y < cy || (b.x === cx && b.y === cy && b.z < z + .05) || Math.abs((b.x - b.y) - (cx - cy)) > 1 || S.def(b).glass || (wantVeil.has(b.uid) && !over.has(b.uid))) return;
+      if (S.def(b).thing && !S.def(b).isRoof) return;
+      facesOn(b).forEach(function (f) { if (f.out) { any = true; I.ring(p, f.poly, 2); } });
+    });
+    if (any) { c.fill(p); c.lineWidth = R.L.W * .02; c.stroke(p); }
+    live().forEach(function (F) { if (F.x + F.y < x + y + .3 || Math.abs(F.x - F.y - x + y) > 1.2) return; var q = R.L.at(F.x, F.y, F.z); if (F === D) A.doll(c, q[0], q[1], R.L.W, 0, false, { bare: true }); else A.snail(c, q[0], q[1], R.L.W, 0, true); });
+    c.restore();
   };
 
   /* ---------- 조각 그림 찍기 ---------- */
   function mark(list) { return list.map(function (q) { if (!marks.has(q)) marks.set(q, markN++); return marks.get(q); }).join('.'); }
   function inkFor(u) { return inkOf.get(u) || (S.byUid(u) ? null : inkWas.get(u)); }
   var BOX = { iso: [.56, .66, 1.12, 1.28], top: [.06, .06, 1.12, 1.12], front: [.06, 1.06, 1.12, 1.12], side: [1.06, 1.06, 1.12, 1.12] };
-  function sprite(b, part, wet, thin) {
-    var key = b.id + b.color + b.r + I.seed(b) + part + (wet ? 'w' : '') + (thin ? 't' : ''), ink = inkFor(b.uid), s;
+  /** 이 조각의 위를 보는 면에 진 그림자. 그림 하나에 구워 둔다 */
+  function lightOn(b, part) { var q = lit() && part === (b.id === 'box' ? 'inside' : 'outside') ? PI.shade.of(b) : null; return q; }
+  function roofed(b) { var u = b.id === 'flag' && b.z ? S.at(b.x, b.y, b.z - 1) : null; return !!u && !!S.def(u).isRoof; }      // 지붕에 꽂힌 깃발은 깃대가 길다
+  function sprite(b, part, wet, thin, sh, glow) {
+    var side = b.id === 'flag' ? (S.sun || 'lh').charAt(0) + roofed(b) : '';
+    var key = b.id + b.color + b.r + I.seed(b) + part + (wet ? 'w' : '') + (thin ? 't' : '') + side + (glow ? '!' + glow : ''), ink = inkFor(b.uid), s;
+    if (sh) key += '*' + sh.sig;
     if (ink) key += '/' + mark(ink);
     s = sprites.get(key);
     if (s) { sprites.delete(key); sprites.set(key, s); return s; }
     var W = R.L.W, q = BOX[R.view]; s = document.createElement('canvas');
     s.width = Math.ceil(q[2] * W * dpr); s.height = Math.ceil(q[3] * W * dpr);
     var c = s.getContext('2d'); c.scale(dpr, dpr);
-    A.piece(c, R.L.v, W, [q[0] * W, q[1] * W], b, part, { wet: wet, faceAlpha: thin ? PI.config.coverAlpha : 0, ink: ink });
+    A.piece(c, R.L.v, W, [q[0] * W, q[1] * W], b, part, { wet: wet, faceAlpha: thin ? PI.config.coverAlpha : 0, ink: ink, light: sh && sh.faces, glow: glow, side: side });
     if (R.view === 'top' && part === 'outside' && S.def(b).stand && S.def(b).stand.inside) A.wallsTop(c, W, [q[0] * W, q[1] * W], b);
     sprites.set(key, s);
     if (sprites.size > PI.config.spriteMax) { var old = sprites.keys().next().value; sprites.get(old).width = 0; sprites.delete(old); }
@@ -90,10 +119,15 @@
   }
   function stamp(c, b, part, lift, alpha, wet, thin) {
     if (alpha <= .004) return;
-    var W = R.L.W, q = BOX[R.view], s = sprite(b, part, wet, thin), p = R.L.at(b.x, b.y, b.z + (lift || 0));
-    c.globalAlpha = alpha;
-    c.drawImage(s, Math.round((p[0] - q[0] * W) * dpr) / dpr, Math.round((p[1] - q[1] * W) * dpr) / dpr, s.width / dpr, s.height / dpr);
-    c.globalAlpha = 1;
+    var W = R.L.W, q = BOX[R.view], p = R.L.at(b.x, b.y, b.z + (lift || 0)), sh = lightOn(b, part), g = sky().g, an = anims.get(b.uid), sq = an && an.sq || 0, gl = part === 'inside' && !plain && PI.alive && b.uid > 0 ? PI.alive.glow(b) : null;
+    /* 그림자가 자라는 동안에는 원래 그림 위에 그늘진 그림을 서서히 얹는다 */
+    if (sh && g < 1) { put(sprite(b, part, wet, thin, null), alpha); if (alpha === 1) put(sprite(b, part, wet, thin, sh), g); } else put(sprite(b, part, wet, thin, sh), alpha);
+    if (gl) put(sprite(b, part, false, false, null, gl.color), alpha * gl.g);          // 불 켜진 집의 안쪽
+    function put(s, a) {
+      c.globalAlpha = a;
+      var h = s.height / dpr; c.drawImage(s, Math.round((p[0] - q[0] * W) * dpr) / dpr, Math.round((p[1] - q[1] * W) * dpr) / dpr + h * sq, s.width / dpr, h * (1 - sq));
+      c.globalAlpha = 1;
+    }
   }
   /** 손가락에 들린 조각: 바닥 가운데가 p에 오게 */
   R.pieceAt = function (c, b, p) {
@@ -117,20 +151,21 @@
   R.hiddenAt = function (cx, cy, x, y) {
     return list.some(function (e) {
       var b = e.b;
-      if (b.x < cx || b.y < cy || Math.abs((b.x - b.y) - (cx - cy)) > 1 || (wantVeil.has(b.uid) && !over.has(b.uid))) return false;
+      if (b.x < cx || b.y < cy || Math.abs((b.x - b.y) - (cx - cy)) > 1 || (wantVeil.has(b.uid) && !over.has(b.uid)) || S.def(b).glass) return false;
       return facesOn(b).some(function (f) { return f.out && onFace(f, x, y); });
     });
   };
-  /** 인형 그림이 차지하는 네모 안인가(다른 칸의 빗방울이 인형 위에 겹쳐 보이지 않게 하려고) */
-  R.onDoll = function (x, y) { if (!D.on) return false; var q = dollBox(); return x > q[0] && x < q[2] && y > q[1] && y < q[3]; };
-  var PTS = [[0, .71], [-.17, .71], [.17, .71], [0, .95], [0, .3]], peek = [];
+  /** (cx,cy)가 아닌 칸에 선 인형이나 달팽이 그림이 차지하는 네모 안인가(다른 칸의 빗방울이 그 위에 겹쳐 보이지 않게 하려고) */
+  R.onFig = function (cx, cy, x, y) { return live().some(function (F) { if (Math.floor(F.x) === cx && Math.floor(F.y) === cy) return false; var q = dollBox(F); return x > q[0] && x < q[2] && y > q[1] && y < q[3]; }); };
+  var PTS = [[0, .71], [-.17, .71], [.17, .71], [0, .95], [0, .3]], LOW = [[0, .2], [-.16, .12], [.16, .22]], peek = [], wrap = new Set();   // wrap: 비칠 조각 가운데 인형이나 달팽이를 덮은 것
   /** 옅게 할 조각 → uid: 옅기 */
   function wants() {
-    var out = new Map(), low = K('trace-alpha');
+    var out = new Map(), low = K('trace-alpha'); wrap = new Set();
     peek.forEach(function (u) { if (S.byUid(u)) out.set(u, low); });
-    if (!D.on || R.view === 'top') return out;
-    var cx = Math.floor(D.x), cy = Math.floor(D.y);
+    if (R.view === 'top') return out;
     if (R.view !== 'iso') {
+      if (!D.on) return out;
+      var cx = Math.floor(D.x), cy = Math.floor(D.y);
       /* 앞·옆 보기: 인형과 같은 줄만 진하다. 뒤 줄은 모두 옅게, 인형 앞을 막는 것은 비치게.
          그래서 인형 위에 진하게 보이는 것은 정말로 인형을 덮은 조각뿐이다 */
       list.forEach(function (e) {
@@ -140,16 +175,21 @@
       });
       return out;
     }
-    var L = R.L, h = L.W * I.Z * PI.config.dollTall, f = L.at(D.x, D.y, D.z);
-    var pts = PTS.map(function (p) { return [f[0] + p[0] * PI.config.dollWide * h, f[1] - p[1] * h]; });
+    /* 달팽이를 먼저 보고 인형을 나중에 본다. 한 조각이 둘에 걸리면 인형 쪽을 따른다 */
+    if (E.on) seek(out, E, LOW, R.L.W, R.L.W, low);
+    if (D.on) seek(out, D, PTS, R.L.W * I.Z * PI.config.dollTall * PI.config.dollWide, R.L.W * I.Z * PI.config.dollTall, low);
+    return out;
+  }
+  function seek(out, F, pts, kx, ky, low) {
+    var f = R.L.at(F.x, F.y, F.z), cx = Math.floor(F.x), cy = Math.floor(F.y);
+    pts = pts.map(function (p) { return [f[0] + p[0] * kx, f[1] - p[1] * ky]; });
     list.forEach(function (e) {
       var b = e.b;
-      if (b.x < cx || b.y < cy || b.z < D.level || Math.abs((b.x - b.y) - (cx - cy)) > 1) return;
-      var host = b.x === cx && b.y === cy && b.z === D.level, st = S.def(b).stand;
+      if (b.uid < 0 || b.x < cx || b.y < cy || b.z < F.level || Math.abs((b.x - b.y) - (cx - cy)) > 1) return;
+      var host = b.x === cx && b.y === cy && b.z === F.level, st = S.def(b).stand;
       if (host && !(st && st.inside)) return;
-      if (facesOn(b).some(function (g) { return (!host || g.out) && pts.some(function (q) { return onFace(g, q[0], q[1]); }); })) out.set(b.uid, covers(b) ? PI.config.coverAlpha : low);
+      if (facesOn(b).some(function (g) { return (!host || g.out) && pts.some(function (q) { return onFace(g, q[0], q[1]); }); })) { var c = covers(b, F); out.set(b.uid, c ? PI.config.coverAlpha : low); wrap[c ? 'add' : 'delete'](b.uid); }
     });
-    return out;
   }
   /** 끄는 동안 뒤칸을 가리는 앞 조각을 옅게 한다. 빈 목록이면 되돌린다. hold면 그만큼 지난 뒤 스스로 되돌린다 */
   var peekEnd = 0;
@@ -158,7 +198,7 @@
     if (us.join() !== peek.join()) { peek = us; syncVeil(); }
   };
   /** 인형이 선 칸에서 인형 위를 덮은 조각인가. 앞 칸 지붕은 비를 덮어도 이 인형을 덮은 것이 아니다 */
-  function covers(b) { return D.on && b.x === Math.floor(D.x) && b.y === Math.floor(D.y) && b.z > D.level && !!S.def(b).coversRain; }
+  function covers(b, F) { return b.x === Math.floor(F.x) && b.y === Math.floor(F.y) && b.z > F.level && !!S.def(b).coversRain; }
   var wantVeil = new Map();
   function lowOf(u) { return lows.has(u) ? lows.get(u) : K('trace-alpha'); }
   function syncVeil() {
@@ -166,7 +206,7 @@
     wantVeil = wants();
     wantVeil.forEach(function (low, u) {
       if (!veil.has(u)) veil.set(u, plain ? low : 1);
-      lows.set(u, low); if (R.view === 'iso' && covers(S.byUid(u)) && peek.indexOf(u) < 0) over.add(u); else over.delete(u);
+      lows.set(u, low); if (R.view === 'iso' && wrap.has(u) && peek.indexOf(u) < 0) over.add(u); else over.delete(u);
     });
     if (plain || veilJob || !veil.size) return;
     veilJob = true;
@@ -189,7 +229,7 @@
   /** 화면 점에서 맨 앞에 보이는 면 → {key, on, face, m}. 창·문 구멍은 그 너머를 본다 */
   R.surface = function (x, y) {
     for (var i = list.length - 1; i >= 0; i--) {
-      var b = list[i].b, fs = facesOn(b);
+      var b = list[i].b, fs = facesOn(b); if (b.uid < 0 || S.def(b).thing) continue;
       for (var g = 0; g < 2; g++) for (var j = fs.length - 1; j >= 0; j--)
         if (fs[j].out === !g && onFace(fs[j], x, y)) return { key: b.uid + fs[j].id, on: b.uid, face: fs[j].id, m: fs[j].m };
     }
@@ -206,16 +246,20 @@
   };
 
   /* ---------- 인형 움직이기 ---------- */
-  R.setDoll = function (p) {
+  R.setFig = function (who, p) {
     if (!R.L) return;
-    if (D.on) add(dollBox());
-    if (p) { D.on = true; D.x = p.x; D.y = p.y; D.z = p.z; D.level = p.level; } else D.on = false;
-    if (D.on) add(dollBox());
-    syncVeil();
+    var F = R[who];
+    if (F.on) touch(F);
+    if (p) { F.on = true; F.x = p.x; F.y = p.y; F.z = p.z; F.level = p.level; } else F.on = false;
+    if (F.on) touch(F);
+    syncVeil(); if (PI.live) PI.live.dirty();
   };
+  R.setDoll = function (p) { R.setFig('doll', p); };
 
   /** 인형의 몸짓({arm: 각도}). 없으면 그냥 서 있다 */
   R.pose = null;
+  R.tuck = 0;
+  R.setTuck = function (k) { R.tuck = k; if (E.on && R.L) add(dollBox(E)); };
   R.setPose = function (p) { R.pose = p; if (D.on && R.L) add(dollBox()); };
 
   /** 화면에 보이는 문·창문 구멍들(밤에 불을 켠다) */
@@ -223,7 +267,7 @@
     var out = [];
     list.forEach(function (e) {
       facesOn(e.b).forEach(function (f) {
-        if (f.out) f.holes.forEach(function (h) { var x = 0, y = 0; h.forEach(function (p) { x += p[0] / h.length; y += p[1] / h.length; }); if (R.pickPiece(x, y) === e.b) out.push(h); });
+        if (f.out) f.holes.forEach(function (h) { var x = 0, y = 0; h.forEach(function (p) { x += p[0] / h.length; y += p[1] / h.length; }); if (R.pickPiece(x, y) === e.b) { h.b = e.b; out.push(h); } });
       });
     });
     return out;
@@ -254,10 +298,11 @@
   function buried(e) { return !noCull && !!e.by && !e.by.some(function (u) { return veil.has(u) || anims.has(u); }); }
   var RIM = .22;
   /** 놀이판 종이 한 장: 그림자, 두께, 결, 칸 금, 바닥에 그린 선 */
-  function board(c, d, wet) {
+  function board(c, d, wet, part) {      // part: 없으면 한 번에 다, 'paper'면 종이만, 'lines'면 칸 금과 선만(그 사이에 그림자가 들어간다)
     var L = R.L, W = L.W, i, p, side = W * (L.view === 'iso' ? .11 : .045);
     var out = I.path([[L.at(-RIM, -RIM), L.at(6 + RIM, -RIM), L.at(6 + RIM, 6 + RIM), L.at(-RIM, 6 + RIM)]], W * .34);
     var line = I.path([[L.at(-.07, -.07), L.at(6.07, -.07), L.at(6.07, 6.07), L.at(-.07, 6.07)]], W * .22);
+    if (part !== 'lines') {
     T.shadow(c, out, W * .05, side + W * .08, W * .16, d);
     c.fillStyle = C('board-side'); c.lineJoin = 'round';
     for (i = side; i > 0; i -= .5) { c.save(); c.translate(0, i); c.fill(out); c.restore(); }
@@ -265,22 +310,26 @@
     c.save(); c.clip(line);
     if (wet) for (var k in R.wet.cells) { p = k.split(','); poly(c, L.cell(+p[0], +p[1], 0, .03), C('wet-ground')); }
     if (wet) { c.fillStyle = T.grain(c); c.fill(line); }
+    c.restore(); if (part) return;
+    }
+    c.save(); c.clip(line);
     c.strokeStyle = C('grid-line'); c.lineWidth = Math.max(1.5, W * .026); c.beginPath();
     for (i = 1; i < 6; i++) { p = L.at(i, -.1); c.moveTo(p[0], p[1]); p = L.at(i, 6.1); c.lineTo(p[0], p[1]); p = L.at(-.1, i); c.moveTo(p[0], p[1]); p = L.at(6.1, i); c.lineTo(p[0], p[1]); }
     c.stroke(); c.restore();
     c.strokeStyle = C('grid-line'); c.lineWidth = Math.max(1.5, W * .026); c.stroke(line);
     var ink = S.strokes.filter(function (q) { return q.on === 'floor'; });
     if (ink.length) { c.save(); c.clip(out); PI.draw.lay(c, floorFace().m); ink.forEach(function (q) { PI.draw.line(c, q); }); c.restore(); }
-    if (L.view === 'iso') list.forEach(function (e) { if (!e.b.z) shade(c, e.b); });
+    if (L.view === 'iso' && !part) decor(c);
   }
+  function decor(c) { list.forEach(function (e) { if (!e.b.z && !(S.def(e.b).thing && !S.def(e.b).isRoof)) shade(c, e.b); }); }
   /** 미리 그려 둔 놀이판(조각 그림자까지)을 찍는다. 바닥 선, 땅에 선 조각, 젖은 칸이 바뀐 때만 다시 그린다 */
-  function sheet(c, r, wet) {
-    var L = R.L; if (plain) return board(c, dpr, wet);
-    var key = mark(S.strokes.filter(function (q) { return q.on === 'floor'; })) + '|' + (L.view === 'iso' ? S.pieces.filter(function (b) { return !b.z; }).map(function (b) { return b.x * 6 + b.y; }).sort().join() : '') + (wet ? '|' + Object.keys(R.wet.cells).join() : ''), s = base[wet ? 'wet' : 'dry'];
+  function sheet(c, r, wet, part) {
+    var L = R.L, name = (wet ? 'wet' : 'dry') + (part || ''); if (plain) return board(c, dpr, wet, part);
+    var key = part === 'paper' ? '' : mark(S.strokes.filter(function (q) { return q.on === 'floor'; })); key += '|' + (L.view === 'iso' && !part ? S.pieces.filter(function (b) { return !b.z; }).map(function (b) { return b.x * 6 + b.y; }).sort().join() : '') + (wet ? '|' + Object.keys(R.wet.cells).join() : ''); var s = base[name];
     if (!s || s.key !== key) {
-      if (!s) { s = base[wet ? 'wet' : 'dry'] = { cv: document.createElement('canvas') }; }
+      if (!s) { s = base[name] = { cv: document.createElement('canvas') }; }
       s.key = key; s.cv.width = cv.width; s.cv.height = cv.height;
-      var q = s.cv.getContext('2d'); q.scale(dpr, dpr); board(q, dpr, wet);
+      var q = s.cv.getContext('2d'); q.scale(dpr, dpr); board(q, dpr, wet, part);
     }
     var x = r ? Math.max(0, r[0]) : 0, y = r ? Math.max(0, r[1]) : 0, w = Math.min(s.cv.width / dpr, r ? r[2] : 1e9) - x, h = Math.min(s.cv.height / dpr, r ? r[3] : 1e9) - y;
     if (w > 0 && h > 0) c.drawImage(s.cv, x * dpr, y * dpr, w * dpr, h * dpr, x, y, w, h);
@@ -299,8 +348,15 @@
   function ground(c, r) {
     var L = R.L, W = L.W, i, z, p;
     if (L.view === 'iso' || L.view === 'top') {
+      if (R.wet.ground <= 0) ['wet', 'wetpaper'].forEach(function (k) { if (base[k]) { base[k].cv.width = 0; delete base[k]; } });
+      if (sky().on) {          // 종이 → (젖은 종이) → 색 빛과 그림자 → 칸 금과 선. 그림자는 자료에서 그때그때 바로 그린다
+        sheet(c, r, false, 'paper'); if (R.wet.ground > 0) { c.globalAlpha = R.wet.ground; sheet(c, r, true, 'paper'); c.globalAlpha = 1; }
+        if (sky().decor > 0 && L.view === 'iso') { c.globalAlpha = sky().decor; decor(c); c.globalAlpha = 1; }
+        if (sky().g > 0) shadows(c);
+        sheet(c, r, false, 'lines'); return;
+      }
       sheet(c, r, false);
-      if (R.wet.ground > 0) { c.globalAlpha = R.wet.ground; sheet(c, r, true); c.globalAlpha = 1; } else if (base.wet) { base.wet.cv.width = 0; base.wet = null; }
+      if (R.wet.ground > 0) { c.globalAlpha = R.wet.ground; sheet(c, r, true); c.globalAlpha = 1; }
       return;
     }
     c.strokeStyle = C('grid-line'); c.lineWidth = 2;
@@ -310,6 +366,21 @@
     var bar = I.path([[[x0, L.o[1]], [x0 + 6.4 * W, L.o[1]], [x0 + 6.4 * W, L.o[1] + W * .16], [x0, L.o[1] + W * .16]]], W * .05);
     T.fill(c, bar, C('board')); c.strokeStyle = C('edge'); c.lineWidth = W * .035; c.stroke(bar);
   }
+  function shadows(c) {
+    var L = R.L, H = PI.shade, g = sky().g, p = H.plane(0, g);
+    function at(x, y) { return L.at(x, y); }
+    c.save(); c.clip(I.path([[L.at(-.07, -.07), L.at(6.07, -.07), L.at(6.07, 6.07), L.at(-.07, 6.07)]], L.W * .22));
+    H.paint(c, p, at); H.paintBodies(c, live().map(function (F) { return H.lying(F.who, F.x, F.y, F.z, 0, g); }).concat(S.pieces.filter(function (b) { return S.def(b).thin; }).map(function (b) { return H.thin(b, g); })), p, at); c.restore();
+  }
+  /** 바닥판 위로 누운 인형·달팽이 그림자. 다른 면(상자 바닥)은 언제나 그늘이라 따로 없다 */
+  function bodiesOn(c, b) {
+    if (b.id !== 'plate' || !lit()) return;
+    var L = R.L, H = PI.shade, k = b.z + .12, l = live().filter(function (F) { return F.z >= k - .01 && Math.abs(F.x - b.x - .5) + Math.abs(F.y - b.y - .5) < 4; }).map(function (F) { return H.lying(F.who, F.x, F.y, F.z, k, sky().g); });
+    if (!l.length) return;
+    var q = H.of(b), top = q && q.faces.top;
+    c.save(); c.clip(I.path([L.cell(b.x, b.y, k, .02)], 3));
+    H.paintBodies(c, l, { black: top ? top.black.map(function (o) { return o.poly.map(function (v) { return [v[0] + b.x, v[1] + b.y]; }); }) : [] }, function (x, y) { return L.at(x, y, k); }); c.restore();
+  }
   var spare = null;
   function spinThin(c, o, b, q, v) {      // 도는 조각을 딴 데 그려 통째로 옅게 찍는다
     var W = R.L.W, n = Math.ceil(2.4 * W * dpr); spare = spare || document.createElement('canvas'); spare.width = spare.height = n;
@@ -317,29 +388,45 @@
     c.globalAlpha = v; c.drawImage(spare, o[0] - 1.2 * W, o[1] - 1.4 * W, n / dpr, n / dpr); c.globalAlpha = 1;
   }
   var hold = false;
-  function drawDoll(c) {
-    if (hold) return;
-    var L = R.L, p = L.at(D.x, D.y, D.z);
-    A.doll(c, p[0], p[1], L.W * (L.view === 'iso' ? 1 : 1 / I.Z), R.wet.doll, false, R.pose);
+  /** 그늘이면 어둡게, 색 빛 안이면 그 색으로 옅게. 손을 흔드는 동안은 원래 밝기다 */
+  function toneOf(F) {
+    if (!lit() || R.view !== 'iso' || (F === D && R.pose && !R.pose.in)) return null;
+    var u = PI.shade.under({ x: Math.floor(F.x), y: Math.floor(F.y), z: F.level });
+    return u.black.length ? [C('shade-doll'), sky().g] : u.colors.length ? [PI.shade.mix(u.colors), .42 * sky().g] : null;
   }
-  function drawPiece(c, e, host, doll) {
+  function drawFig(c, F) {
+    if (hold && F === D) return;
+    var L = R.L, p = L.at(F.x, F.y, F.z), bare = sky().on, tone = toneOf(F), box;
+    function put(q) {
+      if (F === D) A.doll(q, p[0], p[1], L.W * (L.view === 'iso' ? 1 : 1 / I.Z), R.wet.doll, false, bare ? Object.assign({ bare: true }, R.pose) : R.pose);
+      else A.snail(q, p[0], p[1], L.W, R.wet.snail, bare, R.tuck);
+    }
+    if (!tone) { put(c); return; }
+    box = dollBox(F);
+    PI.shade.layer(c, box, function (q) { put(q); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = tone[1]; q.fillStyle = tone[0]; q.fillRect(box[0] - 4, box[1] - 4, box[2] - box[0] + 8, box[3] - box[1] + 8); }, 1);
+  }
+  /** way: {'in' | 'on': 거기 낀 것들} */
+  function drawPiece(c, e, host, way) {
+    function drawDoll(c, k) { if (k === 'on') bodiesOn(c, e.b); (way[k] || []).forEach(function (F) { drawFig(c, F); }); }
     var b = e.b, a = anims.get(b.uid), v = veil.has(b.uid) ? veil.get(b.uid) : 1, low = lowOf(b.uid), lift = a ? a.lift : 0;
     if (a && a.angle) {        // 돌아가는 중에는 그때그때 그린다. 비치던 조각은 비치는 채로 돈다
       var o = R.L.at(b.x, b.y, b.z + lift), cover = over.has(b.uid), q = { angle: a.angle, ink: inkFor(b.uid) };
       if (v < 1 && cover) q.faceAlpha = PI.config.coverAlpha;
       if (v === 1 || cover || host) A.piece(c, R.L.v, R.L.W, o, b, 'inside', q);
-      if (doll === 'in') drawDoll(c);
+      drawDoll(c, 'in');
       if (v < 1 && !cover) spinThin(c, o, b, q, v); else A.piece(c, R.L.v, R.L.W, o, b, 'outside', q);
-      if (doll === 'on') drawDoll(c);
+      drawDoll(c, 'on');
       return;
     }
     if (over.has(b.uid)) {     // 인형을 덮은 조각: 테두리는 또렷하게, 면만 비치게. "덮였다"가 보여야 한다
       var solid = Math.max(0, (v - low) / (1 - low));
       ['inside', 'outside'].forEach(function (part) {
+        if (part === 'outside') drawDoll(c, 'in');
         if (part === 'inside' && !(S.def(b).stand && S.def(b).stand.inside)) return;
         stamp(c, b, part, lift, 1, false, true); stamp(c, b, part, lift, solid);
         if (part === 'inside' && R.wet.ground > 0 && R.wet.floors[b.uid]) stamp(c, b, part, lift, R.wet.ground, true, true);
       });
+      drawDoll(c, 'on');
       return;
     }
     var d = S.def(b), innerSeen = d.stand && d.stand.inside && !(e.above && b.id === 'box' && !host);
@@ -348,9 +435,9 @@
       stamp(c, b, 'inside', lift, ia);
       if (d.hasFloor && R.wet.ground > 0 && R.wet.floors[b.uid]) stamp(c, b, 'inside', lift, ia * R.wet.ground, true);
     }
-    if (doll === 'in') drawDoll(c);
+    drawDoll(c, 'in');
     stamp(c, b, 'outside', lift, v);
-    if (doll === 'on') drawDoll(c);
+    drawDoll(c, 'on');
   }
   function hit(a, r) { return a[0] < r[2] && a[2] > r[0] && a[1] < r[3] && a[3] > r[1]; }
   function paint(r) {
@@ -362,40 +449,43 @@
     } else c.clearRect(0, 0, L.w, L.h);
     ground(c, r);
     /* 손을 흔드는 동안은 덮은 조각을 그대로 두고 인형을 맨 위에 그린다. 얼굴과 팔이 가려지지 않게. 젖는 규칙과는 무관하다 */
-    hold = !!R.pose && D.on && L.view !== 'top';
+    hold = !!R.pose && !R.pose.in && D.on && L.view !== 'top';
 
     /* 인형이 끼는 칸: 발이 두 칸에 걸치면 앞쪽 칸(x+y가 큰 칸), 아니면 선 칸 */
-    var spot = null, at = null, hostUid = 0, drawn = !D.on || L.view === 'top';
-    if (!drawn) {
-      var cx = Math.floor(D.x), cy = Math.floor(D.y), fx = Math.min(5, Math.floor(D.x + .17)), fy = Math.min(5, Math.floor(D.y + .17));
-      var h = S.at(cx, cy, D.level), f = S.at(fx, fy, D.level);
-      hostUid = h ? h.uid : 0;
-      if (f && f !== h && S.def(f).stand) { spot = f; at = [fx, fy]; } else { spot = h; at = h ? [cx, cy] : [fx, fy]; }
+    var figs = L.view === 'top' ? [] : live().map(function (F) {
+      var q = { F: F, spot: null, host: 0, drawn: false }, at;
+      var cx = Math.floor(F.x), cy = Math.floor(F.y), fx = Math.min(5, Math.floor(F.x + .17)), fy = Math.min(5, Math.floor(F.y + .17));
+      var h = S.at(cx, cy, F.level), f = S.at(fx, fy, F.level);
+      q.host = h ? h.uid : 0;
+      if (f && f !== h && S.def(f).stand) { q.spot = f; at = [fx, fy]; } else { q.spot = h; at = h ? [cx, cy] : [fx, fy]; }
       if (f && !S.def(f).stand && !h) at = [cx, cy];
-    }
-    var dk = drawn ? 0 : L.v.key(at[0], at[1], D.level) + (spot ? 0 : -.01);
+      q.k = L.v.key(at[0], at[1], F.level) + (q.spot ? 0 : -.01); q.deep = L.v.key(F.x, F.y, F.level);
+      return q;
+    }).sort(function (a, b) { return a.deep - b.deep; });
+    function free(q) { if (!q.drawn) { drawFig(c, q.F); q.drawn = true; } }
     for (var i = 0; i < list.length; i++) {
-      var e = list[i];
-      if (!drawn && !spot && e.k > dk) { drawDoll(c); drawn = true; }
-      var mine = spot === e.b;
-      if ((r && !hit(e.box, r)) || (!mine && e.b.uid !== hostUid && buried(e))) { if (mine) drawn = true; continue; }
-      var way = mine ? (S.def(e.b).stand && S.def(e.b).stand.inside ? 'in' : 'on') : null;
-      drawPiece(c, e, e.b.uid === hostUid || mine, way);
-      if (mine) drawn = true;
+      var e = list[i], way = {}, mine = false, host = false;
+      figs.forEach(function (q) {
+        if (!q.spot && e.k > q.k) free(q);
+        if (q.spot === e.b) { var w = S.def(e.b).stand && S.def(e.b).stand.inside ? 'in' : 'on'; mine = true; (way[w] = way[w] || []).push(q.F); q.drawn = true; }
+        if (q.host === e.b.uid) host = true;
+      });
+      if ((r && !hit(e.box, r)) || (!mine && !host && buried(e))) continue;
+      drawPiece(c, e, host || mine, way);
     }
-    if (!drawn) drawDoll(c);
-    if (hold) { hold = false; drawDoll(c); }
+    figs.forEach(free);
+    if (hold) { hold = false; drawFig(c, D); }
     leaving.forEach(function (g) {
       stamp(c, g.b, 'inside', g.k * .3, 1 - g.k); stamp(c, g.b, 'outside', g.k * .3, 1 - g.k);
     });
-    if (D.on && L.view === 'top' && !S.covered(Math.floor(D.x), Math.floor(D.y), D.level)) { var t = L.at(D.x, D.y); A.dollTop(c, t[0], t[1], L.W); }
+    if (L.view === 'top') live().sort(function (a, b) { return a.level - b.level; }).forEach(function (F) { if (S.covered(Math.floor(F.x), Math.floor(F.y), F.level)) return; var t = L.at(F.x, F.y); A[F.who + 'Top'](c, t[0], t[1], L.W); });
     c.restore();
   }
 
   /* ---------- 골라 누르기 ---------- */
   /** 화면 점에서 맨 앞에 보이는 조각. 창이나 문 구멍도 그 조각으로 본다 */
   R.pickPiece = function (x, y) {
-    for (var i = list.length - 1; i >= 0; i--) if (facesOn(list[i].b).some(function (f) { return I.inPoly(x, y, f.poly); })) return list[i].b;
+    for (var i = list.length - 1; i >= 0; i--) if (list[i].b.uid > 0 && facesOn(list[i].b).some(function (f) { return I.inPoly(x, y, f.poly); })) return list[i].b;
     return null;
   };
   function groundCell(x, y) {
@@ -444,21 +534,21 @@
   };
   R.floorOf = function (p) { return R.L.cell(p.x, p.y, R.view === 'iso' ? p.z : 0, .02); };
   /** 작품 하나를 작은 그림으로. 그리는 동안만 이 파일의 상태를 바꿔 끼우고 그대로 되돌린다.
-      o = {w, h, dpr, paint}: 화면에 없는 캔버스에 그리거나, 다 그린 위에 덧그릴 때 */
+      st.light이면 그 작품의 해(st.sun)로 그림자까지 그린다. o = {w, h, dpr, paint}: 화면에 없는 캔버스에 그리거나, 다 그린 위에 덧그릴 때 */
   var mini = { sprites: new Map(), key: '' };
   R.mini = function (canvas, st, o) {
     var f; if (o) { canvas.width = Math.round(o.w * o.dpr); canvas.height = Math.round(o.h * o.dpr); f = [canvas.getContext('2d'), o.w, o.h, o.dpr]; } else f = A.fit(canvas); if (!f[1] || !R.L) return;
-    var old = [cv, ctx, dpr, list, full, rect, sprites, polys, anims, veil, leaving, over, lows, inkOf, inkWas, peek, wantVeil, R.L, R.view, R.wet, S.snapshot(), Object.assign({}, D), R.pose];
+    var old = [cv, ctx, dpr, list, full, rect, sprites, polys, anims, veil, leaving, over, lows, inkOf, inkWas, peek, wantVeil, R.L, R.view, R.wet, S.snapshot(), Object.assign({}, D), R.pose, Object.assign({}, E), S.sun, own, wrap, PI.shade.extra];
     try {
-      cv = canvas; ctx = f[0]; dpr = f[3]; plain = true; R.pose = null; polys = new Map(); anims = new Map(); veil = new Map(); lows = new Map(); over = new Set(); leaving = []; peek = []; inkOf = inkWas = new Map();
-      R.view = 'iso'; R.L = I.layout(f[1], f[2], 'iso', null, 4); R.wet = { ground: 0, doll: 0, cells: {}, floors: {} };
+      cv = canvas; ctx = f[0]; dpr = f[3]; plain = true; own = st.light ? { on: true, g: 1, decor: 0 } : NONE; PI.shade.extra = null; R.pose = null; polys = new Map(); anims = new Map(); veil = new Map(); lows = new Map(); over = new Set(); leaving = []; peek = []; inkOf = inkWas = new Map();
+      R.view = 'iso'; R.L = I.layout(f[1], f[2], 'iso', null, 4); R.wet = { ground: 0, doll: 0, snail: 0, cells: {}, floors: {} };
       if (mini.key !== R.L.W + 'x' + dpr) { mini.sprites.clear(); mini.key = R.L.W + 'x' + dpr; }
       sprites = mini.sprites;
-      S.restore({ pieces: st.pieces, doll: st.doll, strokes: st.strokes });
-      var d = S.doll; D.on = !!d; if (d) { D.x = d.x + .5; D.y = d.y + .5; D.z = S.standHeight(d); D.level = d.z; }
+      S.restore({ pieces: st.pieces, doll: st.doll, snail: st.snail, strokes: st.strokes }); S.sun = st.sun || null;
+      FIGS.forEach(function (F) { var d = S[F.who]; F.on = !!d; if (d) { F.x = d.x + .5; F.y = d.y + .5; F.z = S.standHeight(d); F.level = d.z; } });
       R.rebuild(); paint(null); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); PI.draw.over(ctx); if (o && o.paint) o.paint(ctx);
     } finally {
-      plain = false; S.restore(old[20]); Object.assign(D, old[21]); R.pose = old[22];
+      plain = false; S.restore(old[20]); Object.assign(D, old[21]); R.pose = old[22]; Object.assign(E, old[23]); S.sun = old[24]; own = old[25]; wrap = old[26]; PI.shade.extra = old[27]; PI.shade.clear();
       cv = old[0]; ctx = old[1]; dpr = old[2]; list = old[3]; full = old[4]; rect = old[5]; sprites = old[6]; polys = old[7]; anims = old[8]; veil = old[9]; leaving = old[10]; over = old[11];
       lows = old[12]; inkOf = old[13]; inkWas = old[14]; peek = old[15]; wantVeil = old[16]; R.L = old[17]; R.view = old[18]; R.wet = old[19];
     }

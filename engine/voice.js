@@ -33,6 +33,8 @@
   }
   V.busy = function () { return !!now; };
   V.can = function () { return V.ready && V.sound; };
+  /** 효과음(sound.js)이 쓰는 소리 그릇. 소리를 껐거나 첫 터치 전이면 null */
+  V.audio = function () { return V.can() && !document.hidden ? ac : null; };
 
   function finish(job, cut) {
     if (now !== job) return;

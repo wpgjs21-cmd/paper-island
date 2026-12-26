@@ -16,6 +16,7 @@
   var HARD_LIMIT = 240 * 1024;   // 플랫폼 한도 256KiB보다 여유를 둔 상한
   var SOFT_LIMIT = 200 * 1024;   // 이보다 크면 획을 단순화
   var ID_RE = /^[A-Za-z0-9_\-.~:@+]{1,120}$/;
+  var SUNS = ['lh', 'll', 'rh', 'rl'];                      // 해의 자리. 첫째가 기본값
   var DEFAULT_SETTINGS = { lang: 'ko', sound: true, dayMinutes: null };
   // 실수로 넘어와도 저장 전에 떼어 낸다(교육자 요청).
   var NEVER_SAVE = ['prediction', 'predictions', 'predicted', 'guess', 'guesses', 'answer', 'answers', 'correct', 'score'];
@@ -80,22 +81,65 @@
   function contentKey(body) {
     var b = Object.assign({}, body);
     ['rev', 'updatedAt', 'createdAt', 'archivedAt', 'schema'].forEach(function (k) { delete b[k]; });
+    if (b.snail === null) delete b.snail;          // 칸이 없는 옛 작품과 기본값은 같은 것이다
+    if (b.sun === SUNS[0]) delete b.sun;
     return JSON.stringify(sortKeys(b));
   }
   function same(a, b) { return JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b)); }
   function isEmpty(b) { return !(b.pieces || []).length && !b.doll && !(b.strokes || []).length; }
   var looks = new WeakMap();
-  /** 눈에 보이는 모습만 비교하는 열쇠 */
+  /** 눈에 보이는 모습만 비교하는 열쇠. 해의 자리(sun)는 넣지 않는다: 만든 것이 아니라 언제든 끌어 옮기는 것이라,
+      넣으면 해만 옮겨도 똑같은 섬이 선반에 하나씩 늘어난다 */
   function lookOf(b) {
-    if (!looks.has(b)) looks.set(b, JSON.stringify(sortKeys([b.pieces || [], b.doll || null, b.strokes || []])));
+    if (!looks.has(b)) looks.set(b, JSON.stringify(sortKeys([b.pieces || [], b.doll || null, b.strokes || [], b.snail || null])));
     return looks.get(b);
+  }
+  /** b를 버려도 a에 다 남아 있나. 모습이 같거나, b에 달팽이가 없을 뿐이면 그렇다(옛 작품에는 달팽이가 저절로 놓인다) */
+  function covers(a, b) {
+    return lookOf(a) === lookOf(b) || (!b.snail && !!a.snail && lookOf(Object.assign({}, a, { snail: null })) === lookOf(b));
+  }
+  /** 작품을 내줄 때 없는 칸을 기본값으로 채운다. 저장된 것은 고치지 않는다 */
+  function fillWork(b, path) {
+    if (!b || ['works', 'archive'].indexOf(groupOf(path)) < 0) return b;
+    var s = b.snail;
+    b.snail = s && [s.x, s.y].every(Number.isInteger) ? { x: s.x, y: s.y, z: s.z | 0 } : null;
+    if (SUNS.indexOf(b.sun) < 0) b.sun = SUNS[0];
+    return b;
   }
 
   // ---------- 설정 합치기 ----------
+  function hasSkip(p) { return !!p && Number.isInteger(p.skip) && p.skip >= 0 && p.skip < Math.max(1, p.visit || 0); }
+  /** 이야기 회에서 뺄 수(14번 문서 1-1). 없으면 규칙대로 정한다: 1·2회만 있던 판에서 날만 지났어도 3회를 건너뛰지 않는다 */
+  function storySkip(p) {
+    if (hasSkip(p)) return p.skip;
+    var v = p && p.visit || 0;
+    return v < 3 ? 0 : p.done ? v - 2 : v - 3;
+  }
+  function gotOf(p) { var g = p && p.got; return g && typeof g === 'object' && !Array.isArray(g) ? g : {}; }
+  /** 받은 선물(이름 → 받은 날). 양쪽 것을 모두 남기고, 둘 다 있으면 이른 날을 쓴다 */
+  function mergeGot(a, b) {
+    var x = gotOf(a), y = gotOf(b), out = Object.assign({}, x);
+    Object.keys(y).forEach(function (k) { if (!x[k] || (y[k] && String(y[k]) < String(x[k]))) out[k] = y[k]; });
+    return out;
+  }
+  /** 설정을 내줄 때: 기본값을 깔고, 이야기가 있는데 got이 없으면 {}로 채운다 */
+  function fillSettings(b) {
+    var out = Object.assign(clone(DEFAULT_SETTINGS), b);
+    if (out.play) out.play.got = gotOf(out.play);
+    return out;
+  }
   function mergePlay(a, b) {
     if (!a || !b) return a || b || (a === null || b === null ? null : undefined);
+    if (hasSkip(a) || hasSkip(b)) {
+      // visit도 이야기 회(visit - skip)도 뒤로 가지 않게 한다. day와 done은 이야기가 더 나아간 쪽 것이다
+      var sa = (a.visit || 0) - storySkip(a), sb = (b.visit || 0) - storySkip(b), v = Math.max(a.visit || 0, b.visit || 0);
+      var m = mergePlay(Object.assign({}, a, { visit: sa, skip: undefined }), Object.assign({}, b, { visit: sb, skip: undefined }));
+      m.skip = v - m.visit; m.visit = v;
+      return m;
+    }
     var hi = (b.visit || 0) > (a.visit || 0) ? b : a, lo = hi === a ? b : a, out = Object.assign({}, lo, hi);
     out.intro = !!(a.intro || b.intro);
+    if (a.got || b.got) out.got = mergeGot(a, b);
     if (a.since && b.since) out.since = a.since < b.since ? a.since : b.since;
     if ((a.visit || 0) === (b.visit || 0)) {
       out.done = !!(a.done || b.done);
@@ -560,8 +604,8 @@
           put(group + '/' + copy.id, copy, { imported: true });
           return false;
         }
-        // 계정 판이 이 기기 판과 모습이 같으면 남길 것이 없다. 단 저쪽만 액자에 넣은 것이면 액자 것을 남긴다
-        if (lookOf(theirs) !== lookOf(rec.body) || (theirs.kept && !rec.body.kept)) await preserve(path, theirs);
+        // 계정 판이 이 기기 판에 다 들어 있으면 남길 것이 없다. 단 저쪽만 액자에 넣은 것이면 액자 것을 남긴다
+        if (!covers(rec.body, theirs) || (theirs.kept && !rec.body.kept)) await preserve(path, theirs);
         return true;
       }
       if (path === 'world/main') {
@@ -654,7 +698,7 @@
       var o = offer, took = false;
       newerFns.forEach(function (fn) {
         if (took) return;
-        try { took = fn({ found: true, work: migrate(o.data, o.path), source: 'account', confirmed: true }) === true; }
+        try { took = fn({ found: true, work: fillWork(migrate(o.data, o.path), o.path), source: 'account', confirmed: true }) === true; }
         catch (e) { note('internal', o.path, e); }
       });
       if (!took) return false;
@@ -687,10 +731,10 @@
     function isStray(rec) {
       function loose(r) { return groupOf(r.path) === 'works' && !r.del && r.path !== held && !r.body.kept && !isEmpty(r.body); }
       if (!loose(rec)) return false;
-      var twin = false, me = lookOf(rec.body);
+      var twin = false;
       recs.forEach(function (r) {
-        if (twin || r === rec || r.del || groupOf(r.path) !== 'works' || lookOf(r.body) !== me) return;
-        if (r.body.kept || (loose(r) && String(r.body.updatedAt) + r.path > String(rec.body.updatedAt) + rec.path)) twin = true;
+        if (twin || r === rec || r.del || groupOf(r.path) !== 'works' || !covers(r.body, rec.body)) return;
+        if (r.body.kept || (loose(r) && (!covers(rec.body, r.body) || String(r.body.updatedAt) + r.path > String(rec.body.updatedAt) + rec.path))) twin = true;
       });
       return !twin;
     }
@@ -700,7 +744,7 @@
       var rec = recs.get('settings/main');
       if (!rec || !seenSettings || contentKey(rec.body) === contentKey(seenSettings)) return;
       settingsFns.forEach(function (fn) {
-        try { if (fn(Object.assign(clone(DEFAULT_SETTINGS), migrate(rec.body, rec.path))) === true) seenSettings = clone(rec.body); }
+        try { if (fn(fillSettings(migrate(rec.body, rec.path))) === true) seenSettings = clone(rec.body); }
         catch (e) { note('internal', rec.path, e); }
       });
     }
@@ -725,7 +769,7 @@
       }
       rec = recs.get(path);
       seenSettings = rec ? clone(rec.body) : {};
-      return Object.assign(clone(DEFAULT_SETTINGS), rec ? migrate(rec.body, path) : null);
+      return fillSettings(rec ? migrate(rec.body, path) : null);
     }
     function saveSettings(input) {
       var rec = recs.get('settings/main'), now = nowIso(), body = clone(input), seen = seenSettings || {}, at = seen.resetAt || '';
@@ -758,6 +802,10 @@
       if (prev && !prev.del && (prev.body.schema || 0) > SCHEMA) { note('newer_schema', path); return fail('newer_schema'); }
       NEVER_SAVE.forEach(function (k) { delete body[k]; });
       if (Array.isArray(body.strokes)) body.strokes.forEach(function (s) { s.pts = flatPoints(s.pts); });
+      // 넘기지 않은(undefined) 달팽이와 해는 있던 것을 지킨다. 없애려면 snail: null을 넘긴다
+      if (groupOf(path) === 'works' && prev && !prev.del) ['snail', 'sun'].forEach(function (k) {
+        if (!(k in body) && prev.body[k]) body[k] = clone(prev.body[k]);
+      });
       var fit = fitSize(body), kept;
       body = fit.body;
       if (fit.simplified) last.simplified = { path: path, bytes: fit.bytes, at: nowIso() };
@@ -786,7 +834,7 @@
     /** 불러오기 공통 → {body, source, confirmed}. 아직 못 올린 기기 것이 있으면 그것이 최신이다. */
     async function loadInfo(path) {
       function out(rec, source, sure) {
-        var body = rec ? migrate(rec.body, path) : null;
+        var body = rec ? fillWork(migrate(rec.body, path), path) : null;
         if (rec && isStray(rec)) body.kept = true;
         return { body: body, source: rec ? source : null, confirmed: !!sure };
       }
@@ -945,7 +993,7 @@
         function answer(rec, l) {
           held = rec.path;                         // 돌려주는 판과 기준 판이 어긋나지 않게 같은 순간에 정한다
           var there = !!l && l.complete && !rec.dirty && l.ids.has(idOf(rec.path));
-          return { found: true, work: migrate(rec.body, rec.path), source: there ? 'account' : 'device', confirmed: there };
+          return { found: true, work: fillWork(migrate(rec.body, rec.path), rec.path), source: there ? 'account' : 'device', confirmed: there };
         }
         async function ask() {
           var l = await listInfo('works'), top = newestHere();
@@ -993,6 +1041,7 @@
       loadSettings: safe(function () { return clone(DEFAULT_SETTINGS); }, loadSettings),
       saveSettings: safe(failed, async function (s) { return saveSettings(s || {}); }),
       /** 다른 기기의 설정이 합쳐져 넘긴 값과 달라졌을 때 부른다. fn(settings)은 그대로 받아 썼으면 true를 돌려준다 */
+      storySkip: storySkip,
       onSettings: function (fn) {
         if (typeof fn !== 'function') return function () {};
         settingsFns.add(fn);

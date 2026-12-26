@@ -3,7 +3,7 @@
   "axes": "x: 화면 오른쪽 아래, y: 화면 왼쪽 아래, z: 위. 단위는 칸. 원점은 칸의 가장 뒤쪽 바닥 꼭짓점",
   "grid": [6, 6, 3],
   "rotation": "r은 0~3, 위에서 볼 때 시계 방향 90도씩. 꼭짓점 (x,y)->(1-y,x), 방향 (nx,ny)->(-ny,nx)을 r번",
-  "colors": ["red", "yellow", "green", "blue", "pink", "purple"],
+  "colors": ["red", "yellow", "green", "blue", "pink", "purple", "orange", "white"],
   "doll": {"id": "doll", "width": 0.34, "height": 0.76, "footRadius": 0.17},
   "pieces": [
     { "id": "box", "name": "상자", "defaultColor": "yellow", "size": [1, 1, 1], "rotatable": false, "isRoof": false, "coversRain": true, "holdsAbove": true, "groundOnly": false, "hasFloor": true, "stand": {"z": 0, "inside": true}, "openSides": [], "climb": null,
@@ -67,6 +67,64 @@
         {"id": "edge-y", "group": "outside", "normal": [0, -1, 0], "color": "main", "poly": [[0, 0, 0], [1, 0, 0], [1, 0, 0.12], [0, 0, 0.12]], "holes": [], "open": false},
         {"id": "edge+x", "group": "outside", "normal": [1, 0, 0], "color": "main", "poly": [[1, 0, 0], [1, 1, 0], [1, 1, 0.12], [1, 0, 0.12]], "holes": [], "open": false},
         {"id": "edge-x", "group": "outside", "normal": [-1, 0, 0], "color": "main", "poly": [[0, 0, 0], [0, 1, 0], [0, 1, 0.12], [0, 0, 0.12]], "holes": [], "open": false}
+      ] },
+    { "id": "glass", "name": "색 창", "defaultColor": "blue", "size": [1, 1, 1], "rotatable": false, "isRoof": false, "coversRain": false, "holdsAbove": true, "groundOnly": false, "hasFloor": false, "glass": true, "stand": {"z": 0, "inside": true}, "openSides": [], "climb": null,
+      "faces": [
+        {"id": "in+y", "group": "inside", "normal": [0, -1, 0], "color": "main", "poly": [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]], "holes": [], "open": false},
+        {"id": "in-y", "group": "inside", "normal": [0, 1, 0], "color": "main", "poly": [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], "holes": [], "open": false},
+        {"id": "in+x", "group": "inside", "normal": [-1, 0, 0], "color": "main", "poly": [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], "holes": [], "open": false},
+        {"id": "in-x", "group": "inside", "normal": [1, 0, 0], "color": "main", "poly": [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]], "holes": [], "open": false},
+        {"id": "out+y", "group": "outside", "normal": [0, 1, 0], "color": "main", "poly": [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]], "holes": [], "open": false},
+        {"id": "out-y", "group": "outside", "normal": [0, -1, 0], "color": "main", "poly": [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], "holes": [], "open": false},
+        {"id": "out+x", "group": "outside", "normal": [1, 0, 0], "color": "main", "poly": [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], "holes": [], "open": false},
+        {"id": "out-x", "group": "outside", "normal": [-1, 0, 0], "color": "main", "poly": [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]], "holes": [], "open": false}
+      ] },
+    { "id": "bridge", "name": "다리", "defaultColor": "red", "size": [1, 1, 1], "rotatable": true, "isRoof": false, "coversRain": false, "holdsAbove": false, "groundOnly": true, "hasFloor": false, "stand": {"z": 0.3, "inside": false}, "openSides": ["+y", "-y"], "climb": null,
+      "faces": [
+        {"id": "top0", "group": "outside", "normal": [0.0, -0.629, 0.777], "color": "main", "poly": [[0.06, 0.0, 0.03], [0.94, 0.0, 0.03], [0.94, 0.167, 0.165], [0.06, 0.167, 0.165]], "holes": [], "open": false},
+        {"id": "top1", "group": "outside", "normal": [0.0, -0.51, 0.86], "color": "main", "poly": [[0.06, 0.167, 0.165], [0.94, 0.167, 0.165], [0.94, 0.333, 0.264], [0.06, 0.333, 0.264]], "holes": [], "open": false},
+        {"id": "top2", "group": "outside", "normal": [0.0, -0.212, 0.977], "color": "main", "poly": [[0.06, 0.333, 0.264], [0.94, 0.333, 0.264], [0.94, 0.5, 0.3], [0.06, 0.5, 0.3]], "holes": [], "open": false},
+        {"id": "top3", "group": "outside", "normal": [0.0, 0.212, 0.977], "color": "main", "poly": [[0.06, 0.5, 0.3], [0.94, 0.5, 0.3], [0.94, 0.667, 0.264], [0.06, 0.667, 0.264]], "holes": [], "open": false},
+        {"id": "top4", "group": "outside", "normal": [0.0, 0.51, 0.86], "color": "main", "poly": [[0.06, 0.667, 0.264], [0.94, 0.667, 0.264], [0.94, 0.833, 0.165], [0.06, 0.833, 0.165]], "holes": [], "open": false},
+        {"id": "top5", "group": "outside", "normal": [0.0, 0.629, 0.777], "color": "main", "poly": [[0.06, 0.833, 0.165], [0.94, 0.833, 0.165], [0.94, 1.0, 0.03], [0.06, 1.0, 0.03]], "holes": [], "open": false},
+        {"id": "side+x", "group": "outside", "normal": [1.0, 0.0, 0.0], "color": "main", "poly": [[0.94, 0.0, 0.03], [0.94, 0.167, 0.165], [0.94, 0.333, 0.264], [0.94, 0.5, 0.3], [0.94, 0.667, 0.264], [0.94, 0.833, 0.165], [0.94, 1.0, 0.03], [0.94, 1, 0], [0.94, 0.84, 0.0], [0.94, 0.7, 0.102], [0.94, 0.5, 0.17], [0.94, 0.3, 0.102], [0.94, 0.16, 0], [0.94, 0, 0]], "holes": [], "open": false},
+        {"id": "side-x", "group": "outside", "normal": [-1.0, 0.0, 0.0], "color": "main", "poly": [[0.06, 0.0, 0.03], [0.06, 0.167, 0.165], [0.06, 0.333, 0.264], [0.06, 0.5, 0.3], [0.06, 0.667, 0.264], [0.06, 0.833, 0.165], [0.06, 1.0, 0.03], [0.06, 1, 0], [0.06, 0.84, 0.0], [0.06, 0.7, 0.102], [0.06, 0.5, 0.17], [0.06, 0.3, 0.102], [0.06, 0.16, 0], [0.06, 0, 0]], "holes": [], "open": false}
+      ] },
+    { "id": "flag", "name": "깃발", "defaultColor": "yellow", "size": [1, 1, 1], "rotatable": false, "isRoof": false, "coversRain": false, "holdsAbove": false, "groundOnly": false, "hasFloor": false, "stand": null, "openSides": [], "climb": null, "thing": true, "thin": true,
+      "faces": [
+        {"id": "top", "group": "outside", "normal": [0.0, 0.0, 1.0], "color": "main", "poly": [[0.3, 0.3, 0.8], [0.7, 0.3, 0.8], [0.7, 0.7, 0.8], [0.3, 0.7, 0.8]], "holes": [], "open": false},
+        {"id": "out+y", "group": "outside", "normal": [0.0, 1.0, 0.0], "color": "main", "poly": [[0.3, 0.7, 0], [0.7, 0.7, 0], [0.7, 0.7, 0.8], [0.3, 0.7, 0.8]], "holes": [], "open": false},
+        {"id": "out-y", "group": "outside", "normal": [0.0, -1.0, 0.0], "color": "main", "poly": [[0.3, 0.3, 0], [0.7, 0.3, 0], [0.7, 0.3, 0.8], [0.3, 0.3, 0.8]], "holes": [], "open": false},
+        {"id": "out+x", "group": "outside", "normal": [1.0, 0.0, 0.0], "color": "main", "poly": [[0.7, 0.3, 0], [0.7, 0.7, 0], [0.7, 0.7, 0.8], [0.7, 0.3, 0.8]], "holes": [], "open": false},
+        {"id": "out-x", "group": "outside", "normal": [-1.0, 0.0, 0.0], "color": "main", "poly": [[0.3, 0.3, 0], [0.3, 0.7, 0], [0.3, 0.7, 0.8], [0.3, 0.3, 0.8]], "holes": [], "open": false}
+      ] },
+    { "id": "dome", "name": "둥근 지붕", "defaultColor": "blue", "size": [1, 1, 1], "rotatable": false, "isRoof": true, "coversRain": true, "holdsAbove": false, "groundOnly": false, "hasFloor": false, "stand": null, "openSides": [], "climb": null, "thing": true,
+      "faces": [
+        {"id": "side0", "group": "outside", "normal": [0.535, 0.535, 0.655], "color": "main", "poly": [[0.999, 0.707, 0], [0.707, 0.999, 0], [0.615, 0.777, 0.45], [0.777, 0.615, 0.45]], "holes": [], "open": false},
+        {"id": "side1", "group": "outside", "normal": [0.0, 0.756, 0.655], "color": "main", "poly": [[0.707, 0.999, 0], [0.293, 0.999, 0], [0.385, 0.777, 0.45], [0.615, 0.777, 0.45]], "holes": [], "open": false},
+        {"id": "side2", "group": "outside", "normal": [-0.535, 0.535, 0.655], "color": "main", "poly": [[0.293, 0.999, 0], [0.001, 0.707, 0], [0.223, 0.615, 0.45], [0.385, 0.777, 0.45]], "holes": [], "open": false},
+        {"id": "side3", "group": "outside", "normal": [-0.756, 0.0, 0.655], "color": "main", "poly": [[0.001, 0.707, 0], [0.001, 0.293, 0], [0.223, 0.385, 0.45], [0.223, 0.615, 0.45]], "holes": [], "open": false},
+        {"id": "side4", "group": "outside", "normal": [-0.535, -0.535, 0.655], "color": "main", "poly": [[0.001, 0.293, 0], [0.293, 0.001, 0], [0.385, 0.223, 0.45], [0.223, 0.385, 0.45]], "holes": [], "open": false},
+        {"id": "side5", "group": "outside", "normal": [-0.0, -0.756, 0.655], "color": "main", "poly": [[0.293, 0.001, 0], [0.707, 0.001, 0], [0.615, 0.223, 0.45], [0.385, 0.223, 0.45]], "holes": [], "open": false},
+        {"id": "side6", "group": "outside", "normal": [0.535, -0.535, 0.655], "color": "main", "poly": [[0.707, 0.001, 0], [0.999, 0.293, 0], [0.777, 0.385, 0.45], [0.615, 0.223, 0.45]], "holes": [], "open": false},
+        {"id": "side7", "group": "outside", "normal": [0.756, -0.0, 0.655], "color": "main", "poly": [[0.999, 0.293, 0], [0.999, 0.707, 0], [0.777, 0.615, 0.45], [0.777, 0.385, 0.45]], "holes": [], "open": false},
+        {"id": "cap", "group": "outside", "normal": [0.0, 0.0, 1.0], "color": "main", "poly": [[0.777, 0.615, 0.45], [0.615, 0.777, 0.45], [0.385, 0.777, 0.45], [0.223, 0.615, 0.45], [0.223, 0.385, 0.45], [0.385, 0.223, 0.45], [0.615, 0.223, 0.45], [0.777, 0.385, 0.45]], "holes": [], "open": false}
+      ] },
+    { "id": "tree", "name": "나무", "defaultColor": "green", "size": [1, 1, 1], "rotatable": false, "isRoof": false, "coversRain": false, "holdsAbove": false, "groundOnly": true, "hasFloor": false, "stand": null, "openSides": [], "climb": null, "thing": true,
+      "faces": [
+        {"id": "top", "group": "outside", "normal": [0.0, 0.0, 1.0], "color": "main", "poly": [[0.2, 0.2, 0.95], [0.8, 0.2, 0.95], [0.8, 0.8, 0.95], [0.2, 0.8, 0.95]], "holes": [], "open": false},
+        {"id": "out+y", "group": "outside", "normal": [0.0, 1.0, 0.0], "color": "main", "poly": [[0.2, 0.8, 0], [0.8, 0.8, 0], [0.8, 0.8, 0.95], [0.2, 0.8, 0.95]], "holes": [], "open": false},
+        {"id": "out-y", "group": "outside", "normal": [0.0, -1.0, 0.0], "color": "main", "poly": [[0.2, 0.2, 0], [0.8, 0.2, 0], [0.8, 0.2, 0.95], [0.2, 0.2, 0.95]], "holes": [], "open": false},
+        {"id": "out+x", "group": "outside", "normal": [1.0, 0.0, 0.0], "color": "main", "poly": [[0.8, 0.2, 0], [0.8, 0.8, 0], [0.8, 0.8, 0.95], [0.8, 0.2, 0.95]], "holes": [], "open": false},
+        {"id": "out-x", "group": "outside", "normal": [-1.0, 0.0, 0.0], "color": "main", "poly": [[0.2, 0.2, 0], [0.2, 0.8, 0], [0.2, 0.8, 0.95], [0.2, 0.2, 0.95]], "holes": [], "open": false}
+      ] },
+    { "id": "lamp", "name": "가로등", "defaultColor": "yellow", "size": [1, 1, 1], "rotatable": false, "isRoof": false, "coversRain": false, "holdsAbove": false, "groundOnly": true, "hasFloor": false, "stand": null, "openSides": [], "climb": null, "thing": true, "thin": true,
+      "faces": [
+        {"id": "top", "group": "outside", "normal": [0.0, 0.0, 1.0], "color": "main", "poly": [[0.36, 0.36, 0.9], [0.64, 0.36, 0.9], [0.64, 0.64, 0.9], [0.36, 0.64, 0.9]], "holes": [], "open": false},
+        {"id": "out+y", "group": "outside", "normal": [0.0, 1.0, 0.0], "color": "main", "poly": [[0.36, 0.64, 0], [0.64, 0.64, 0], [0.64, 0.64, 0.9], [0.36, 0.64, 0.9]], "holes": [], "open": false},
+        {"id": "out-y", "group": "outside", "normal": [0.0, -1.0, 0.0], "color": "main", "poly": [[0.36, 0.36, 0], [0.64, 0.36, 0], [0.64, 0.36, 0.9], [0.36, 0.36, 0.9]], "holes": [], "open": false},
+        {"id": "out+x", "group": "outside", "normal": [1.0, 0.0, 0.0], "color": "main", "poly": [[0.64, 0.36, 0], [0.64, 0.64, 0], [0.64, 0.64, 0.9], [0.64, 0.36, 0.9]], "holes": [], "open": false},
+        {"id": "out-x", "group": "outside", "normal": [-1.0, 0.0, 0.0], "color": "main", "poly": [[0.36, 0.36, 0], [0.36, 0.64, 0], [0.36, 0.64, 0.9], [0.36, 0.36, 0.9]], "holes": [], "open": false}
       ] }
   ]
 }

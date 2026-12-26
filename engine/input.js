@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var PI = window.PI, cfg = PI.config, S = PI.scene, R = PI.render, X = PI.fx, U = PI.ui, K = PI.draw, H = PI.coach;
-  var N = PI.input = {}, cur = null, second = null, board = null, walk = null;
+  var N = PI.input = {}, cur = null, second = null, board = null, walks = {};
 
   N.init = function (el) {
     board = el;
@@ -40,7 +40,7 @@
     if (!(b && (b.id === 'sound' || b.id === 'parent')) && !(t.closest && t.closest('#shelf'))) N.boardAt = performance.now();
     if (b && (b.id === 'sound' || b.id === 'parent')) { cur = base(e, 'btn'); cur.el = b; return; }
     if (!PI.booted || PI.rain.locked()) { cur = base(e, 'none'); return; }
-    if (PI.night.on && !(b && b.closest('#night'))) { cur = base(e, 'none'); return; }
+    if (PI.night.on && !(b && b.closest('#night'))) { cur = base(e, b ? 'none' : 'night'); return; }
     if (PI.intro.on) {                               // 프롤로그: 배 밀기와 인형 내리기만 된다
       PI.intro.press(!!b && b.id === 'skip');
       if (b && b.id === 'skip') { cur = base(e, 'btn'); cur.el = b; return; }
@@ -48,6 +48,9 @@
       if (PI.intro.scene !== 3 || (b ? b.id !== 'home' : !board.contains(t))) { cur = base(e, 'none'); return; }
     }
     PI.cards.down(t);
+    if (!b && PI.sun.hit(e.clientX, e.clientY)) {     // 겹친 데는 조각과 인형이 먼저 잡힌다
+      var q0 = here(e); if (!N.hit(q0[0], q0[1])) { cur = base(e, 'sun'); PI.sun.grab(e.clientX - X.off[0], e.clientY - X.off[1]); return; }
+    }
     if (b) {
       if (b.id === 'handle') { startTurn(e); return; }
       cur = base(e, 'btn'); cur.el = b;
@@ -57,6 +60,7 @@
     if (!board.contains(t)) { cur = base(e, 'none'); return; }
     var p = here(e);
     if (U.tool === 'draw') { cur = base(e, 'draw'); K.begin(p[0], p[1], U.penColor()); return; }
+    if (U.tool === 'stamp') { cur = base(e, 'stamp'); PI.stamp.begin(p[0], p[1]); return; }
     if (U.tool === 'erase') { cur = base(e, 'erase'); cur.before = S.snapshot(); rub(p, true); return; }
     cur = base(e, 'board');
     if (R.view === 'front' || R.view === 'side') return;
@@ -69,10 +73,13 @@
       위에서 보기에서는 덮는 조각이 위에 있을 때만 인형이 안 보이고 안 잡힌다(render의 dollTop과 같은 조건) */
   N.hit = function (x, y) {
     var b = R.view === 'iso' ? R.pickPiece(x, y) : topPiece(x, y);
-    if (S.doll && (R.view === 'iso' || !S.covered(S.doll.x, S.doll.y, S.doll.z))) {
-      var p = U.dollPoint(), d = Math.hypot(x - p[0] + X.off[0], y - p[1] + X.off[1]);
-      if (d <= (b ? cfg.dollHitTight : cfg.dollHit)) return { kind: 'doll' };
-    }
+    var best = null, far = b ? cfg.dollHitTight : cfg.dollHit;
+    ['doll', 'snail'].forEach(function (who) {        // 둘이 겹치면 가까운 쪽
+      var s = S[who]; if (!s || (R.view !== 'iso' && S.covered(s.x, s.y, s.z))) return;
+      var p = U[who + 'Point'](), d = Math.hypot(x - p[0] + X.off[0], y - p[1] + X.off[1]);
+      if (d <= far) { far = d - .01; best = { kind: who }; }
+    });
+    if (best) return best;
     return b ? { kind: 'piece', uid: b.uid } : null;
   };
   function topPiece(x, y) { var g = R.L.inv(x, y, 0), cx = Math.floor(g[0]), cy = Math.floor(g[1]), h = S.height(cx, cy); return h ? S.at(cx, cy, h - 1) : null; }
@@ -86,6 +93,8 @@
     cur.x = e.clientX; cur.y = e.clientY;
     if (!cur.moved && Math.hypot(cur.x - cur.x0, cur.y - cur.y0) >= cfg.dragStart) { cur.moved = true; if (cur.drag) lift(); }
     if (cur.held) carry();
+    else if (cur.kind === 'sun') { if (cur.moved) PI.sun.move(cur.x - X.off[0], cur.y - X.off[1]); }
+    else if (cur.kind === 'stamp') { var h = here(e); PI.stamp.move(h[0], h[1]); }
     else if (cur.kind === 'sail') { if (cur.moved) PI.intro.sail(cur.x - cur.x0); }
     else if (cur.kind === 'draw') {
       var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
@@ -95,19 +104,22 @@
   }
 
   /* ---------- 끌기 ---------- */
+  function fig(k) { return k === 'doll' || k === 'snail'; }
+  function other(k) { return S[k === 'doll' ? 'snail' : 'doll']; }
   function lift() {
-    U.setTool('build'); U.clearHold();
+    PI.alive.halt(); U.setTool('build'); U.clearHold();
     if (R.view === 'front' || R.view === 'side') U.setView('iso');
     cur.before = S.snapshot(); cur.held = cur.drag; U.dragging = true;
     /* 잡은 자리를 기억해 처음에는 제자리에 있다가, 손가락이 움직이는 만큼 손가락 위로 떠오른다.
        곧장 띄우면 살짝 떨기만 해도 한 칸 뒤로 튄다 */
+    if (cur.held === 'snail') PI.open.caught();
     var foot = null, b0 = cur.uid && S.byUid(cur.uid), iso = R.view === 'iso';
-    if (cur.held === 'doll' && S.doll) foot = R.L.at(S.doll.x + .5, S.doll.y + .5, S.standHeight(S.doll));
+    var f0 = fig(cur.held) && S[cur.held]; if (f0) foot = R.L.at(f0.x + .5, f0.y + .5, S.standHeight(f0));
     else if (b0) foot = R.L.at(b0.x + .5, b0.y + .5, iso ? b0.z : 0);
     cur.grab = foot ? [foot[0] + X.off[0] - cur.x0, foot[1] + X.off[1] - cur.y0] : [0, 0]; cur.far = 0;
     if (cur.held === 'part') cur.piece = { id: cur.id, r: 0, color: U.color || S.defs[cur.id].defaultColor };
     else if (cur.held === 'piece') { cur.piece = S.byUid(cur.uid); S.remove(cur.uid); S.settleDoll(); R.rebuild(); PI.main.syncDoll(); }
-    else document.getElementById('home').classList.add('away');
+    else if (cur.held === 'doll') document.getElementById('home').classList.add('away');
     cur.mark = null; U.sync();
   }
   function carry() {
@@ -117,33 +129,33 @@
     /* 손끝 떨림으로 칸이 바뀌지 않게, 칸이 정해진 자리에서 조금은 움직여야 다시 고른다 */
     if (!cur.mark || Math.hypot(p[0] - cur.mark[0], p[1] - cur.mark[1]) >= cfg.hysteresis) {
       cur.mark = p;
-      cur.target = cur.held === 'doll' ? R.pickDoll(p[0], p[1], true) : R.pickTarget(p[0], p[1], cur.piece.id, true);
+      cur.target = fig(cur.held) ? R.pickDoll(p[0], p[1], true) : R.pickTarget(p[0], p[1], cur.piece.id, true);
       R.setPeek(cur.target && cur.target.by || []);        // 가려진 뒤칸이면 앞 조각을 옅게
     }
     var t = cur.target && !cur.target.blocked ? cur.target : null;
     X.cell = t;
-    if (cur.held === 'doll') {
-      if (t && R.view === 'iso') { X.held = null; walkTo({ x: t.fx, y: t.fy, z: S.standHeight(t), level: t.z }); }
-      else { stopWalk(); R.setDoll(null); X.held = { doll: true, p: p }; }
+    if (fig(cur.held)) {
+      if (t && R.view === 'iso') { X.held = null; walkTo({ x: t.fx, y: t.fy, z: S.standHeight(t), level: t.z }, null, cur.held); }
+      else { stopWalk(cur.held); R.setFig(cur.held, null); X.held = { doll: cur.held === 'doll', snail: cur.held === 'snail', p: p }; }
     } else X.held = { piece: cur.piece, p: p };
     X.redraw();
   }
   /** 인형을 (칸 좌표) 자리로 부드럽게 옮긴다. 그리는 순서는 지나가는 칸마다 다시 정해진다 */
-  function walkTo(to, done) {
-    var D = R.doll;
-    if (!D.on || PI.reduced()) { R.setDoll(to); walk = null; if (done) done(); return; }
-    var fresh = !walk; walk = { to: to, done: done };
+  function walkTo(to, done, who) {
+    who = who || 'doll'; var D = R[who];
+    if (!D.on || PI.reduced()) { R.setFig(who, to); walks[who] = null; if (done) done(); return; }
+    var fresh = !walks[who]; walks[who] = { to: to, done: done };
     if (fresh) PI.run(function (_, dt) {
-      if (!walk) return false;
+      var walk = walks[who]; if (!walk) return false;
       var g = walk.to, k = 1 - Math.exp(-dt / 55), dx = g.x - D.x, dy = g.y - D.y, dz = g.z - D.z;
-      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < .01) { var fin = walk.done; R.setDoll(g); walk = null; if (fin) fin(); return false; }
-      R.setDoll({ x: D.x + dx * k, y: D.y + dy * k, z: D.z + dz * k, level: g.level });
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < .01) { var fin = walk.done; R.setFig(who, g); walks[who] = null; if (fin) fin(); return false; }
+      R.setFig(who, { x: D.x + dx * k, y: D.y + dy * k, z: D.z + dz * k, level: g.level });
       return true;
     });
   }
-  function stopWalk() { walk = null; }
+  function stopWalk(who) { if (who) walks[who] = null; else walks = {}; }
   N.walkTo = walkTo;
-  N.walking = function () { return !!walk; };
+  N.walking = function () { return !!(walks.doll || walks.snail) || PI.alive.walking; };
 
   /* ---------- 손을 뗐을 때 ---------- */
   function up(e) {
@@ -155,11 +167,14 @@
     if (c.kind === 'sail') PI.intro.letGo(c.moved);
     PI.main.firstTouch();
     if (c.held) { cur = c; settle(); cur = null; }
+    else if (c.kind === 'sun') PI.sun.drop(c.moved);
+    else if (c.kind === 'night') { if (!c.moved) PI.night.tap(c.x, c.y); }
+    else if (c.kind === 'stamp') PI.stamp.end(true);
     else if (c.kind === 'btn') {
       var r = c.el.getBoundingClientRect(), m = cfg.buttonSlop;
       if (e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m) U.press(c.el);
     } else if (c.kind === 'draw') { var b = S.snapshot(); if (K.end(true)) S.commit(b, { stroke: true }); }
-    else if (c.kind === 'erase') { if (c.rubbed) S.commit(c.before); else if (!c.moved && U.eraseFrom !== 'draw') { var g = N.hit(c.x - X.off[0], c.y - X.off[1]); erase(g && g.kind === 'piece' ? S.byUid(g.uid) : under(c)); } }
+    else if (c.kind === 'erase') { if (c.rubbed) S.commit(c.before); else if (!c.moved && U.eraseFrom === 'build') { var g = N.hit(c.x - X.off[0], c.y - X.off[1]); erase(g && g.kind === 'piece' ? S.byUid(g.uid) : under(c)); } }
     else if (c.kind === 'turn') { if (!c.moved) quarter(c.uid); else finishTurn(c.uid, c.angle); }
     else if (c.kind === 'board' && !c.moved) tap(c);
   }
@@ -169,11 +184,13 @@
     var t = cur.target, ok = t && !t.blocked, kind = cur.held, before = cur.before;
     cur.held = null; U.dragging = false; X.clear(); R.setPeek(ok && t.by || [], cfg.peekHold);     // 뒤칸에 놓았으면 잠깐 더 비쳐 둔다
     document.getElementById('home').classList.remove('away');
-    if (kind === 'doll') {
-      stopWalk();
-      if (ok) placeDoll(t, before);
+    if (fig(kind)) {
+      stopWalk(kind);
+      if (ok && S.same(t, other(kind))) PI.main.syncDoll();            // 인형과 달팽이는 똑같은 자리에 못 선다. 있던 데로
+      else if (ok) place(kind, t, before);
       else if (t && t.roof) { PI.main.syncDoll(); H.teach('roof_show'); }
-      else if (t || !before.doll) { PI.main.syncDoll(); if (!before.doll) H.miss(); }
+      else if (t || kind === 'snail' || !before.doll) {        // 달팽이는 판 밖에 놓아도 있던 자리로 돌아온다
+        PI.main.syncDoll(); if (kind === 'doll' && !before.doll) H.miss(); }
       else { S.doll = null; S.commit(before); }                 // 판 밖에 놓으면 제자리로 돌아가 쉰다
     } else if (ok && onDoll(cur.piece, t)) { S.restore(before); R.rebuild(); PI.main.syncDoll(); H.teach('roof_show'); }
     else if (ok) placePiece(cur.piece, t, before, kind === 'part');
@@ -182,8 +199,8 @@
     else { H.did.removed++; S.commit(before); }                 // 판 밖으로 치우면 빠진다
     U.sync();
   }
-  /** 땅에 선 인형 위에 지붕만 얹으려는 것인가. 놓지 않고 벽부터 세우는 길을 보여 준다 */
-  function onDoll(p, t) { var d = S.doll; return !!S.def(p).isRoof && t.z === 0 && !!d && d.x === t.x && d.y === t.y; }
+  /** 땅에 선 인형이나 달팽이 위에 지붕만 얹으려는 것인가. 놓지 않고 벽부터 세우는 길을 보여 준다 */
+  function onDoll(p, t) { return !!S.def(p).isRoof && t.z === 0 && [S.doll, S.snail].some(function (d) { return d && d.x === t.x && d.y === t.y; }); }
   function placePiece(p, t, before, isNew) {
     var same = !isNew && p.x === t.x && p.y === t.y && p.z === t.z;
     if (same) { S.restore(before); R.rebuild(); PI.main.syncDoll(); R.drop(p.uid); U.setActive(p.uid); return; }
@@ -191,17 +208,17 @@
     if (isNew) H.did.placed++;
     S.settleDoll(); S.commit(before); R.drop(b.uid); U.setActive(b.uid);
   }
-  function placeDoll(t, before) {
-    S.doll = { x: t.x, y: t.y, z: t.z };
-    H.did.dollPlaced = true;
-    if (before.doll && before.doll.x === t.x && before.doll.y === t.y && before.doll.z === t.z) { S.doll = before.doll; PI.main.syncDoll(true); } else S.commit(before);
+  function place(who, t, before) {
+    S[who] = { x: t.x, y: t.y, z: t.z };
+    if (who === 'doll') H.did.dollPlaced = true;
+    if (S.same(before[who], t)) { S[who] = before[who]; PI.main.syncDoll(true); } else S.commit(before);
     if (t.fell) H.teach('floor_show');
   }
   function erase(b) {
     if (b) { var before = S.snapshot(); S.remove(b.uid); S.settleDoll(); H.did.removed++; S.commit(before); R.leave(b); }
   }
   function rub(p, start) {   // 선 지우기. 조각을 짓다가 지우개를 들었으면 조각이 먼저다
-    if (start && U.eraseFrom !== 'draw' && R.view === 'iso' && R.pickPiece(p[0], p[1])) { cur.piecefirst = true; return; }
+    if (start && U.eraseFrom === 'build' && R.view === 'iso' && R.pickPiece(p[0], p[1])) { cur.piecefirst = true; return; }
     if (cur && !cur.piecefirst && K.eraseAt(p[0], p[1])) cur.rubbed = true;
   }
 
@@ -209,6 +226,7 @@
   function tap(c) {
     if (R.view === 'front' || R.view === 'side') return;
     var x = c.x - X.off[0], y = c.y - X.off[1], s = U.sel, hit = c.hit, before, t;
+    if (!s || (hit && ((s.kind === hit.kind && fig(s.kind)) || (s.uid && s.uid === hit.uid)))) { if (PI.alive.tap(x, y, hit)) return; }     // 섬이 대답한다. 고르는 일은 그대로 이어진다
     if (!s) {
       if (hit) U.select(hit); else U.setActive(0);
       return;
@@ -220,9 +238,10 @@
       else U.select(t && hit ? hit : null);
       return;
     }
-    if (s.kind === 'doll') {
+    if (fig(s.kind)) {
       t = R.pickDoll(x, y); U.select(null);
-      if (t && !t.blocked) placeDoll(t, S.snapshot()); else if (t && t.roof) H.teach('roof_show');
+      if (t && !t.blocked && S.same(t, other(s.kind))) return;
+      if (t && !t.blocked) place(s.kind, t, S.snapshot()); else if (t && t.roof) H.teach('roof_show');
       return;
     }
     if (hit && hit.uid === s.uid) { U.select(null); U.setActive(s.uid); return; }
@@ -287,6 +306,8 @@
     if (!cur) return;
     if (cur.held) giveBack();
     else if (cur.kind === 'sail') PI.intro.letGo(true);
+    else if (cur.kind === 'sun') PI.sun.drop(true);
+    else if (cur.kind === 'stamp') PI.stamp.end(false);
     else if (cur.kind === 'draw') K.end(false);
     else if (cur.kind === 'erase' && cur.rubbed) S.commit(cur.before);
     else if (cur.kind === 'turn' || cur.kind === 'twist') R.clearAnim(cur.uid);

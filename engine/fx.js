@@ -26,8 +26,8 @@
       var top = null; col.forEach(function (b) { if (S.def(b).coversRain && (!top || b.z > top.z)) top = b; });
       if (top) end = top.z + I.topAt(top, u, v); else { var g = S.at(x, y, 0); if (g) end = I.topAt(g, u, v); }
       /* 앞 칸의 빗방울이 인형 위로 겹치면 지붕 아래인데 맞는 것처럼 보인다. 인형 위에는 인형 칸의 빗방울만 그린다 */
-      var seen = [], mine = !!S.doll && S.doll.x === x && S.doll.y === y;
-      for (var k = 0; k <= STEPS; k++) { var p = L.at(x + u, y + v, SKY + (end - SKY) * k / STEPS); seen.push(!R.hiddenAt(x, y, p[0], p[1]) && (mine || !R.onDoll(p[0], p[1]))); }
+      var seen = [];
+      for (var k = 0; k <= STEPS; k++) { var p = L.at(x + u, y + v, SKY + (end - SKY) * k / STEPS); seen.push(!R.hiddenAt(x, y, p[0], p[1]) && !R.onFig(x, y, p[0], p[1])); }
       drops.push({ a: L.at(x + u, y + v, SKY), b: L.at(x + u, y + v, end), seen: seen, end: end, x: x, y: y, wait: (a[0] + 1) / 2, period: (slow ? PI.config.dropPeriodSlow : PI.config.dropPeriod) * (SKY - end) / SKY, turn: -1 });
     }
   }
@@ -76,7 +76,8 @@
     if (!back) cell(c, W);
     if (X.held) {
       if (X.held.piece) { if (back) ghost(c, W, X.held.piece, X.held.p, .5); else R.pieceAt(c, X.held.piece, X.held.p); }
-      else if (R.view === 'top') A.dollTop(c, X.held.p[0], X.held.p[1], W);
+      else if (R.view === 'top') A[(X.held.snail ? 'snail' : 'doll') + 'Top'](c, X.held.p[0], X.held.p[1], W);
+      else if (X.held.snail) A.snail(c, X.held.p[0], X.held.p[1], W, R.wet.snail);
       else A.doll(c, X.held.p[0], X.held.p[1], W, R.wet.doll);
     }
     if (back) cell(c, W);

@@ -132,6 +132,8 @@
   G.card = function (c, key) { cut(c, box(4, 4, 162, 182, 14), C('card'), 8); c.save(); c.translate(10, 20); G.art(c, key); c.restore(); };
   G.art = function (c, key, o) { if (ART[key]) { c.save(); ART[key](c, o); c.restore(); } };
   G.keys = Object.keys(ART);
+  /* 3~6회 그림(pic2.js)이 같은 가위와 풀을 쓴다 */
+  G.kit = { cut: cut, poly: poly, box: box, line: line, at: at, cloud: cloud, drop: drop, pencil: pencil, isoPiece: isoPiece, art: ART, rounds: {} };
 
   /** 캔버스를 CSS 크기에 맞추고 vw×vh 그림을 가득 넣는다 */
   G.on = function (cv, vw, vh, fn) {
@@ -153,11 +155,12 @@
   };
   /** 밤하늘의 둥근 종이(지름 280). what: 'inside' 지붕 없는 집에 빗방울 / 'rest' 눈 감고 쉬는 인형. t = 0~1 방울의 때 */
   G.round = function (c, what, t) {
-    var p = new Path2D(); p.arc(140, 140, 130, 0, 7); cut(c, p, C(what === 'rest' ? 'night-soft' : 'c-paper-light'), 9);
+    var p = new Path2D(); p.arc(140, 140, 130, 0, 7); cut(c, p, C(what === 'inside' ? 'c-paper-light' : 'night-soft'), 9);
     c.save(); c.clip(p);
     if (what === 'rest') {
       T.fill(c, box(0, 196, 280, 100, 0), C('night-sea')); G.lantern(c, 196, 210, 1.15); G.doll(c, 124, 214, 128, 0, { rest: true });
-    } else { c.translate(42, 40); c.scale(1.3, 1.3); G.art(c, 'card_rain_inside', { empty: true, y: 14 + Math.pow(Math.min(1, t / .55), 2) * 110, splash: t > .55 ? Math.max(0, 1 - (t - .55) / .4) : 0 }); }
+    } else if (G.kit.rounds[what]) G.kit.rounds[what](c);
+    else { c.translate(42, 40); c.scale(1.3, 1.3); G.art(c, 'card_rain_inside', { empty: true, y: 14 + Math.pow(Math.min(1, t / .55), 2) * 110, splash: t > .55 ? Math.max(0, 1 - (t - .55) / .4) : 0 }); }
     c.restore();
   };
   G.islandIcon = '<svg viewBox="0 0 68 68" aria-hidden="true"><path fill="var(--board-side)" stroke="var(--edge)" stroke-width="4" stroke-linejoin="round" d="M6 34v6l28 17 28-17v-6z"/><path fill="var(--board)" stroke="var(--edge)" stroke-width="4" stroke-linejoin="round" d="M34 16 62 34 34 51 6 34z"/><path stroke="var(--grid-line)" stroke-width="2" d="M20 25 48 42M48 25 20 42"/></svg>';

@@ -26,7 +26,7 @@
     P.stop(); PI.input.cancel(); if (S.bringBack()) PI.main.refresh(); run++; P.on = true; P.scene = 1; P.replay = !!again; k = 0; touchedOnce = false; since = new Date().toISOString(); begun = last = waved = now(); shown = 0; ready = null;
     PI.cards.fold(); PI.ui.clearHold(); PI.ui.setTool('build'); PI.ui.setView('iso'); PI.rain.reset(); PI.story.cloudGone(); V.stop();
     if (again) S.setAside();
-    S.reset({ pieces: [], doll: null, strokes: [] }); PI.main.refresh();
+    S.reset({ pieces: [], doll: null, strokes: [] }); PI.sun.begin(); PI.main.refresh();
     $('app').classList.add('voyage'); $('sea').hidden = $('sea-c').hidden = $('skip').hidden = false; $('sea').classList.remove('gone'); $('sea-c').classList.remove('gone');
     B.cargo = true; B.pose = null; B.draw(); sea(); put(BIG);
     clearInterval(clock); clock = setInterval(tick, 200);
