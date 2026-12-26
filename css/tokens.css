@@ -1,0 +1,117 @@
+/* 종이섬 디자인 토큰 (디자이너). 설명: docs/20_디자인규격.md
+   밝은 종이 바탕 한 가지만 쓴다. 기기가 어두운 모드여도 바뀌지 않는다. */
+:root {
+  color-scheme: light;
+
+  /* 바탕 */
+  --bg: #e8bd7e;            /* 누런 종이: 화면 전체 */
+  --bg-panel: #f7e3c2;      /* 서랍·단추 받침 */
+  --board: #fbe6be;         /* 놀이판 종이 */
+  --grid-line: #dcb277;     /* 칸 선 */
+  --card: #fdf2dc;          /* 단추·예상 카드·쪽지 종이 */
+  --card-on: #ffd766;       /* 켜진 단추 종이 */
+  --edge: #fff8ea;          /* 모든 조각의 흰 테두리 */
+  --edge-under: rgba(112, 70, 24, .24); /* 흰 테두리 바깥의 가는 그늘 */
+  --shadow: rgba(112, 66, 20, .28);     /* 단색 그림자(흐림 없음) */
+  --ink: #45321f;           /* 글자·단추 그림 */
+  --ink-soft: #6b5236;      /* 부모용 줄의 보조 글자 */
+
+  /* 색종이 6색: top 윗면 / light 왼쪽 앞면 / dark 오른쪽 앞면 */
+  --c-red-top: #f68f76;     --c-red-light: #ee6b52;     --c-red-dark: #cf4a37;
+  --c-yellow-top: #ffe089;  --c-yellow-light: #fccc4d;  --c-yellow-dark: #e0a62e;
+  --c-green-top: #a5d490;   --c-green-light: #7cbc6c;   --c-green-dark: #579a51;
+  --c-blue-top: #a6d4ee;    --c-blue-light: #6cb0dc;    --c-blue-dark: #4488b3;
+  --c-pink-top: #fdd5dc;    --c-pink-light: #f9b1c0;    --c-pink-dark: #d98296;
+  --c-purple-top: #c5a5db;  --c-purple-light: #9f7bbf;  --c-purple-dark: #775598;
+
+  /* 색을 바꾸지 않는 고정 종이 */
+  --c-paper-top: #fff6df;   --c-paper-light: #f7e8c6;   --c-paper-dark: #e3cd9f;
+  --c-kraft-top: #c99b63;   --c-kraft-light: #b58449;   --c-kraft-dark: #946735;
+
+  /* 인형 */
+  --doll-face: #fbd2a2;     --doll-face-wet: #ecc193;
+  --doll-body: #2f8a86;     --doll-body-wet: #0f5c63;
+  --doll-hair: #8c4a30;     --doll-eye: #33241b;
+
+  /* 날씨·젖음·고른 칸 */
+  --rain: #3f97d6;
+  --wet-ground: #ecd09a;
+  --puddle: #93c4e8;
+  --sun: #fccb42;
+  --sun-ray: #f7b92f;
+  --select: #1f5fa8;
+
+  /* 아이소메트릭: --u(칸 폭 W)는 app이 화면 크기로 계산해 넣는다 */
+  --u: 124px;
+  --iso-h: .56;             /* 칸 높이 = W x .56 */
+  --iso-z: .60;             /* 층 높이 = W x .60 */
+
+  /* 종이 느낌: 모두 W에 대한 비율 */
+  --edge-w: .036;           /* 흰 테두리 굵기 */
+  --edge-under-w: .058;     /* 그 밑 그늘선 굵기 */
+  --corner: .050;           /* 모서리 둥글기 */
+  --wobble: .010;           /* 꼭짓점이 어긋나는 최대 거리 */
+  --inside-shade: rgba(96, 52, 8, .15); /* 상자 안쪽 면에 덧칠 */
+  --trace-alpha: .18;       /* 인형을 가린 조각의 비침 정도 */
+
+  /* 화면 배치 */
+  --hit: 96px;              /* 누름 영역 최소 */
+  --gap: 6px;
+  --pad: 12px;
+  --radius-card: 14px;
+  --shadow-x: 2px;
+  --shadow-y: 4px;
+  --predict-w: 124px;       /* 예상 카드 2장 공통 크기 */
+  --predict-h: 136px;
+  --note-w: 96px;           /* 고른 예상 쪽지 */
+  --note-h: 106px;
+
+  /* 글꼴: 아이 화면에는 글자를 두지 않는다. 부모용 줄에만 쓴다 */
+  --font: "Noto Sans KR", "Samsung One UI Korean", "Malgun Gothic", system-ui, sans-serif;
+  --fs-parent: 16px;
+
+  /* Codex 그림체(2026-12-26, 이이사 권한으로 프론트가 더함) */
+  --slot: #fbeed6;          /* 서랍 칸 */
+  --board-side: #e3c391;    /* 놀이판 두께 */
+  --disc-view: #7fc070;     /* 둥근 단추 바탕: 보기 */
+  --disc-tool: #a987c4;     /* 그리기·지우기·되돌리기 */
+  --disc-soft: #f6b3bf;     /* 귀 */
+  --disc-keep: #7bbbe2;     /* 보관함·새 종이 */
+  --grain: 1;               /* 종이 결 세기(0이면 없음) */
+  --soft: .07;              /* 그림자 번짐 = W x .07 */
+
+  /* 밤 */
+  --night: #26345a;
+  --night-soft: #34487a;
+  --night-sea: #2b3d69;
+  --night-tint: #959ccc;    /* 섬에 곱하는 밤빛 */
+  --night-dot: #c9c2a4;     /* 하늘의 작은 종이 점 */
+  --glow: #ffd36b;          /* 불 켜진 창 */
+
+  /* 움직임 시간 */
+  --t-place: 200ms;         /* 놓일 때 */
+  --t-remove: 180ms;        /* 지울 때 */
+  --t-turn: 160ms;          /* 손을 뗀 뒤 90도에 맞춰질 때 */
+  --t-view: 240ms;          /* 보기 전환 */
+  --t-trace: 160ms;         /* 비치는 종이로 바뀔 때 */
+  --t-card: 200ms;          /* 예상 카드가 나오고, 쪽지로 붙을 때 */
+  --t-rain: 3000ms;         /* 비가 내리는 시간 */
+  --t-rain-slow: 6000ms;    /* 도움 1: 느린 비 */
+  --t-wet: 400ms;           /* 젖은 색으로 바뀔 때 */
+  --t-sun: 400ms;           /* 해가 올라올 때 */
+  --t-dry: 3000ms;          /* 천천히 마를 때 */
+  --t-hand: 1400ms;         /* 손가락 시범 한 번 */
+  --hand-repeat: 2;
+  --rain-count: 72;
+  --lift: .18;              /* 놓이기 전 떠 있는 높이(층 단위) */
+  --ease: cubic-bezier(.2, .8, .3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-place: 0ms; --t-remove: 0ms; --t-turn: 0ms; --t-view: 0ms;
+    --t-trace: 0ms; --t-card: 0ms; --t-wet: 0ms; --t-sun: 0ms; --t-dry: 0ms;
+    --lift: 0;
+    --hand-repeat: 1;       /* 시범은 뜻이 있어 한 번만 남긴다 */
+    --rain-count: 36;       /* 비는 멈춘 빗줄기 그림을 --t-rain 동안 보여 준다 */
+  }
+}

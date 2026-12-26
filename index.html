@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>종이섬</title>
+<meta name="claude:search" content="종이섬. 색종이 조각으로 작은 집을 짓고 비를 내려 보는 어린이 놀이. 상자·지붕·문·창문·계단·바닥판을 칸에 끌어다 놓고, 종이 인형을 세우고, 비가 오면 어떻게 될지 생각해 본 뒤 비를 내려 보고 고친다. 누런 종이 위에 비스듬히 내려다본 색종이 입체 그림이며, 글자 대신 한국어 음성과 손가락 시범으로 안내한다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="sea" aria-hidden="true" hidden><canvas id="sea-a"></canvas><canvas id="sea-b"></canvas></div>
+<div id="app" class="waiting">
+  <div id="drawer"><div class="set" id="parts"></div><div class="set" id="colors"></div></div>
+  <div id="board">
+    <canvas id="cv" role="img" aria-label="종이 놀이판"></canvas>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <canvas id="fade" aria-hidden="true" hidden></canvas>
+    <div id="sky" aria-hidden="true"><svg id="sky-cloud" viewBox="0 0 110 110"></svg><svg id="sky-sun" viewBox="0 0 110 110"></svg></div>
+    <div id="guest" aria-hidden="true" hidden></div>
+    <div id="boat"><canvas id="boat-cv" aria-hidden="true"></canvas><button id="home" aria-label="종이 인형" hidden></button><button id="deck" aria-label="오늘의 카드 펼치기"></button></div>
+    <button id="moonup" aria-label="달. 밤이 온다" hidden><canvas></canvas></button>
+    <button id="handle" aria-label="조각 돌리기" hidden></button>
+    <button class="paper predict" id="p-wet" aria-label="젖은 인형 그림" hidden><canvas></canvas></button>
+    <button class="paper predict" id="p-dry" aria-label="안 젖은 인형 그림" hidden><canvas></canvas></button>
+    <div id="note" role="img" aria-label="내가 고른 생각" hidden><canvas></canvas></div>
+    <div id="deal" hidden></div>
+    <div id="diag" class="native" hidden></div>
+    <button id="parent" aria-label="부모용 진단 줄"></button>
+    <button id="sound" aria-label="소리 끄기"></button>
+  </div>
+  <div id="tools"><div class="set" id="views"></div><div class="set" id="act"></div></div>
+  <div id="night" hidden><canvas id="n-cv" role="img" aria-label="밤의 섬"></canvas><div id="n-next" aria-hidden="true" hidden><canvas></canvas></div><button id="n-keep" class="paper" aria-label="지금 모습을 액자에 넣기" hidden><canvas></canvas></button><button id="n-sun" aria-label="해. 낮으로 돌아가기" hidden><svg viewBox="0 0 110 110"></svg></button></div>
+</div>
+<canvas id="sea-c" aria-hidden="true" hidden></canvas>
+<button id="skip" class="disc see" aria-label="섬으로 바로 가기" hidden></button>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="shelf" role="dialog" aria-label="작품 보관함" hidden><div id="shelf-in">
+  <div id="sh-bar"><button id="sh-fresh" class="disc" aria-label="지금 것을 넣고 새 종이 꺼내기"></button><button id="sh-undo" class="native-look" hidden>방금 치운 작품 되돌리기</button><button id="sh-close" class="disc" aria-label="보관함 닫기"></button></div>
+  <button id="sh-prev" class="disc" aria-label="앞의 작품들" hidden></button>
+  <div id="sh-grid"><button id="keepcard" class="paper" aria-label="지금 모습을 작품 보관함에 넣기"><canvas></canvas></button></div>
+  <button id="sh-next" class="disc" aria-label="다음 작품들" hidden></button>
+  <div id="sh-big" hidden><div class="paper"><canvas></canvas></div><div id="sh-do"><button id="sh-take" class="disc" aria-label="꺼내서 이어 만들기"></button><button id="sh-back" class="disc" aria-label="크게 본 그림 닫기"></button><button id="sh-toss" class="native-look" hidden>보관함에서 치우기 (지우지 않음)</button></div></div>
+</div></div>
+<div id="hand" hidden></div>
+<script src="engine/store.js"></script>
+<script src="engine/config.js"></script>
+<script src="engine/data.js"></script>
+<script src="engine/iso.js"></script>
+<script src="engine/scene.js"></script>
+<script src="engine/paper.js"></script>
+<script src="engine/art.js"></script>
+<script src="engine/render.js"></script>
+<script src="engine/fx.js"></script>
+<script src="engine/voice.js"></script>
+<script src="engine/draw.js"></script>
+<script src="engine/ui.js"></script>
+<script src="engine/pic.js"></script>
+<script src="engine/rain.js"></script>
+<script src="engine/coach.js"></script>
+<script src="engine/cards.js"></script>
+<script src="engine/story.js"></script>
+<script src="engine/intro.js"></script>
+<script src="engine/night.js"></script>
+<script src="engine/keep.js"></script>
+<script src="engine/shelf.js"></script>
+<script src="engine/diag.js"></script>
+<script src="engine/input.js"></script>
+<script src="engine/main.js"></script>
+</body>
+</html>

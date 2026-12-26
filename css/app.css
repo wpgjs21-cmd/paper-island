@@ -1,0 +1,169 @@
+/* 종이섬 화면 배치 (프론트). 색·치수·시간은 tokens.css 변수를 쓴다.
+   아래 --a-* 는 디자인규격 5·6절에 수치로만 적혀 있고 tokens.css에는 없는 것이다. */
+:root {
+  --a-icon: 68px; --a-icon-wide: 84px; --a-thumb-w: 88px; --a-thumb-h: 84px;
+  --a-color: 68px; --a-color-on: 86px;
+  --a-corner-icon: 36px; --a-sky: 110px; --a-handle: 60px;
+  --a-keep-w: 236px; --a-keep-h: 200px;
+  --soft-shadow: 2px 5px 9px var(--shadow);
+  --a-hand-w: 84px; --a-hand-h: 108px;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { background: var(--paper, none) var(--bg); background-size: 141px; color: var(--ink); font: var(--fs-parent)/1.4 var(--font); overflow: hidden; }
+html, body, button, canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+#app { position: fixed; inset: 0; display: grid; grid-template: "drawer board tools" minmax(0, 1fr) / auto minmax(0, 1fr) auto; }
+#drawer, #tools { padding: var(--pad); display: flex; flex-direction: column; gap: var(--gap); justify-content: center; }
+#drawer { position: relative; }
+#drawer::before { content: ""; position: absolute; inset: 4px; border-radius: 28px; background: var(--paper, none) var(--bg-panel); background-size: 141px; border: 4px solid var(--edge); box-shadow: var(--soft-shadow); }
+#drawer .set { position: relative; }
+#drawer { grid-area: drawer; }
+#tools { grid-area: tools; }
+#board { grid-area: board; position: relative; }
+#cv, #ink, #fade { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ink, #fade { pointer-events: none; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+
+/* 단추 */
+.set { display: grid; grid-template-columns: repeat(2, var(--hit)); gap: var(--gap); }
+button { appearance: none; position: relative; border: 0; background: none; color: var(--ink); font: inherit; min-width: var(--hit); min-height: var(--hit); padding: 0; border-radius: var(--radius-card); display: grid; place-items: center; }
+button > * { position: relative; }
+/* 둥근 종이 단추: 색 바탕 + 흰 테두리. 누르는 자리는 네모 96px 그대로다 */
+.disc::before { content: ""; position: absolute; inset: 3px; border-radius: 999px; background: var(--paper, none) var(--disc-tool); background-size: 141px; border: 6px solid var(--card); box-shadow: var(--soft-shadow); }
+.disc.see::before, #cloud::before { background-color: var(--disc-view); }
+.disc.help::before { background-color: var(--disc-soft); }
+.disc.keep::before, #shelf .disc::before { background-color: var(--disc-keep); }
+.disc[aria-pressed="true"]::before { background-color: var(--card-on); outline: 5px solid var(--select); outline-offset: -3px; box-shadow: none; }
+.slot::before { content: ""; position: absolute; inset: 1px; border-radius: 20px; background: var(--slot); border: 2px solid var(--edge); box-shadow: inset 1px 2px 5px var(--shadow); }
+.slot[aria-pressed="true"]::before { background: var(--card-on); border: 5px solid var(--select); }
+.paper { background: var(--paper, none) var(--card); background-size: 141px; border: 4px solid var(--edge); border-radius: var(--radius-card); box-shadow: var(--soft-shadow); }
+.native button, .native-look { background: var(--card); border: 3px solid var(--edge); box-shadow: var(--soft-shadow); }
+.native button:disabled { opacity: .35; }
+.native button[aria-pressed="true"] { background: var(--card-on); }
+button:focus-visible { outline: 4px solid var(--select); outline-offset: 2px; }
+button svg { width: var(--a-icon); height: var(--a-icon); pointer-events: none; }
+button canvas { pointer-events: none; }
+button.disc svg { width: 58px; height: 58px; }
+.set button canvas { width: var(--a-thumb-w); height: var(--a-thumb-h); }
+.wide { grid-column: span 2; }
+button.wide svg { width: 74px; height: 74px; }
+.color i { width: var(--a-color); height: var(--a-color); border: 4px solid var(--edge); border-radius: 46% 54% 50% 50% / 52% 47% 53% 48%; box-shadow: var(--soft-shadow); }
+.color i { background-image: var(--paper, none) !important; background-size: 141px; }
+.color[aria-pressed="true"] i { width: var(--a-color-on); height: var(--a-color-on); outline: 4px solid var(--select); }
+
+/* 놀이판 왼쪽 위 구석: 부모 줄, 소리. 옆으로 나란히(위에서 보기의 칸이 이 줄 아래로 비켜 놓인다) */
+#parent, #sound { position: absolute; top: 0; place-items: start; padding: 10px; }
+#parent { left: 0; }
+#sound { left: var(--hit); }
+#parent svg, #sound svg { width: var(--a-corner-icon); height: var(--a-corner-icon); opacity: .75; }
+#diag { position: absolute; z-index: 30; left: var(--pad); right: var(--pad); top: calc(var(--hit) + var(--gap)); max-height: calc(100% - var(--hit) - var(--gap) - var(--pad)); overflow: auto; background: var(--card); border-radius: var(--radius-card); padding: 10px 16px; }
+#diag-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#diag-buttons { display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 10px; }
+#diag-buttons button { padding: 0 14px; }
+
+/* 놀이판 위의 종이 */
+/* 종이배: 왼쪽 앉는 자리는 인형, 오른쪽은 카드 */
+#boat { position: absolute; left: var(--pad); bottom: var(--pad); width: 200px; height: 140px; transform-origin: 0 100%; }
+#boat-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#home, #deck { position: absolute; bottom: 0; width: 98px; height: 118px; border-radius: 26px; }
+#home { left: 0; } #deck { right: 0; }
+#home[aria-pressed="true"] { box-shadow: inset 0 0 0 5px var(--select); }
+.asking #boat, .asking #moonup, .tight #boat, .tight #moonup, .tight #note { visibility: hidden; }
+#moonup { position: absolute; left: var(--pad); bottom: 150px; width: 96px; height: 96px; }
+#board:not([data-view="iso"]) #moonup, #board:not([data-view="iso"]) #guest { visibility: hidden; }
+#moonup canvas, #deal canvas { width: 100%; height: 100%; }
+#guest { position: absolute; translate: 0 0; pointer-events: none; margin: 0; transform: translate(-50%, -50%); filter: drop-shadow(2px 5px 4px var(--shadow)); }
+#guest svg { display: block; overflow: visible; width: 100%; height: auto; }
+/* 오늘의 카드 */
+#deal { position: absolute; bottom: var(--pad); z-index: 4; display: flex; align-items: flex-end; pointer-events: none; }
+#deal button { flex: none; pointer-events: auto; min-width: 96px; min-height: 96px; }
+.card { padding: 6px; border-width: 5px; transition: translate .16s ease-out; }
+.card.up { translate: 0 -12px; box-shadow: 4px 14px 18px var(--shadow); }
+#board:has(#deal:not([hidden])) #note { visibility: hidden; }   /* 카드 옆의 예상 쪽지는 다섯째 카드처럼 보인다 */
+/* 켜는 동안: 판과 단추는 옅고, 배만 물결에 흔들린다 */
+#drawer, #tools, #cv, #ink { transition: opacity .3s; }
+.waiting #drawer, .waiting #tools, .waiting #cv, .waiting #ink { opacity: .3; }
+/* 프롤로그의 바다 */
+#sea { position: fixed; inset: 0; background: var(--paper, none) var(--c-blue-light); background-size: 141px; overflow: hidden; }
+#sea canvas, #sea-c { position: absolute; left: -20px; }
+#sea-c { position: fixed; z-index: 15; pointer-events: none; }
+#sea.gone, #sea-c.gone { opacity: 0; transition: opacity 1.2s linear; }
+.voyage #drawer, .voyage #tools, .voyage #views, .voyage #act, .voyage #moonup { visibility: hidden; }
+#skip { position: fixed; z-index: 16; right: var(--pad); bottom: var(--pad); width: 96px; height: 96px; }
+@media (prefers-reduced-motion: no-preference) {
+  #sea-a { animation: sway 7s ease-in-out infinite alternate; } #sea-b { animation: sway 5s ease-in-out infinite alternate-reverse; } #sea-c { animation: sway 3.6s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: no-preference) { .waiting #boat-cv { animation: bob 1.8s ease-in-out infinite alternate; transform-origin: 50% 90%; } }
+@keyframes bob { from { transform: translateY(3px) rotate(-3deg); } to { transform: translateY(-9px) rotate(3deg); } }
+@keyframes sway { from { translate: -8px 0; } to { translate: 8px 0; } }
+/* 밤. 소리와 부모 줄만 그 위에 남는다 */
+#night { position: absolute; inset: 0; z-index: 5; }
+#n-cv { width: 100%; height: 100%; display: block; }
+#n-keep, #n-sun { position: absolute; bottom: 24px; width: 120px; height: 120px; }
+#n-keep { left: calc(50% - 170px); padding: 4px; border-width: 9px; background-color: var(--board); } #n-sun { right: calc(50% - 170px); }
+#n-keep canvas, #n-sun svg, #n-next canvas { width: 100%; height: 100%; }
+#n-keep.wait { opacity: .5; }
+#n-next { position: absolute; top: 12px; left: 50%; width: min(280px, 38vh); aspect-ratio: 1; margin-left: calc(min(280px, 38vh) / -2); }
+.dark #parent, .dark #sound { z-index: 6; --ink: var(--edge); }
+.dark #parent svg [fill], .dark #sound svg [fill] { fill: none; }
+.dark #diag { z-index: 30; }
+#handle { position: absolute; width: var(--hit); height: var(--hit); margin: calc(var(--hit) / -2) 0 0 calc(var(--hit) / -2); border-radius: 50%; }
+#handle i { width: var(--a-handle); height: var(--a-handle); display: grid; place-items: center; border-radius: 50%; border: 4px solid var(--edge); background: var(--card-on); box-shadow: var(--soft-shadow); }
+#handle svg { width: 44px; height: 44px; }
+.predict { position: absolute; bottom: var(--pad); width: var(--predict-w); height: var(--predict-h); }
+#p-wet { left: var(--pad); }
+#p-dry { right: var(--pad); }
+.predict canvas, #note canvas, #sh-grid canvas, #sh-big canvas { width: 100%; height: 100%; }
+#note { position: absolute; right: var(--pad); bottom: var(--pad); width: var(--note-w); height: var(--note-h); rotate: 3deg; pointer-events: none; border: 4px solid var(--edge); background: var(--paper, none) var(--card); background-size: 141px; border-radius: var(--radius-card); box-shadow: var(--soft-shadow); }
+#note::before { content: ""; position: absolute; top: -10px; left: 28px; width: 36px; height: 18px; background: var(--c-kraft-top); opacity: .8; }
+/* 해는 왼쪽 위(그림자가 오른쪽 아래로 진다), 구름은 오른쪽 위 */
+#sky { position: absolute; inset: 0; pointer-events: none; }
+#sky svg { position: absolute; width: var(--a-sky); height: var(--a-sky); opacity: 0; transition: opacity var(--t-sun) linear; filter: drop-shadow(2px 5px 4px var(--shadow)); }
+#sky-cloud { right: var(--pad); top: var(--pad); }
+#sky-sun { left: var(--pad); top: 46px; }   /* 구석 단추의 그림(위쪽 46px) 바로 아래. 눌리는 것은 막지 않는다 */
+#sky svg.on { opacity: 1; }
+
+/* 보관함 */
+#shelf { position: fixed; inset: 0; z-index: 25; background: var(--paper, none) var(--bg); background-size: 141px; }
+#shelf-in { position: absolute; inset: 0; padding: var(--pad); display: grid; grid-template: "bar bar bar" auto "prev grid next" minmax(0, 1fr) / var(--hit) minmax(0, 1fr) var(--hit); gap: var(--gap) var(--pad); }
+#sh-bar { grid-area: bar; display: flex; justify-content: space-between; align-items: center; }
+#sh-prev { grid-area: prev; align-self: center; } #sh-next { grid-area: next; align-self: center; }
+#sh-grid { grid-area: grid; display: grid; grid-template-columns: repeat(auto-fill, var(--a-keep-w)); grid-auto-rows: var(--a-keep-h); gap: 24px; justify-content: center; align-content: start; overflow: hidden; padding: 0 4px;
+  background: repeating-linear-gradient(to bottom, transparent 0 198px, var(--c-kraft-top) 198px 211px, var(--c-kraft-dark) 211px 214px, transparent 214px 224px); }
+#sh-grid .paper { width: var(--a-keep-w); height: 196px; padding: 8px; }
+#keepcard { border-width: 10px; background-color: var(--board); }
+#keepcard.blank { background-color: transparent; border-style: dashed; box-shadow: none; }
+#sh-big { position: absolute; inset: 0; background: var(--paper, none) var(--bg); background-size: 141px; padding: var(--pad); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pad); }
+#sh-big .paper { width: min(100%, 900px); flex: 0 1 680px; min-height: 0; padding: 12px; border-width: 10px; }
+#sh-do { display: flex; gap: 40px; }
+.native-look { padding: 0 18px; }
+/* 저장을 기다리는 단추. 금방 끝나면 안 보이고, .3초를 넘기면 한 번 옅어진 채로 있는다 */
+#shelf button.wait { opacity: .45; transition: opacity .2s linear .3s; }
+#hand { position: fixed; z-index: 40; left: -18px; top: -9px; width: var(--a-hand-w); height: var(--a-hand-h); pointer-events: none; transform-origin: 18px 9px; }
+#hand svg { width: 100%; height: 100%; overflow: visible; }
+#hand path { fill: var(--doll-face); stroke: var(--edge); stroke-width: 4; paint-order: stroke; filter: drop-shadow(1px 2px 0 var(--shadow)); }
+
+/* 낮은 가로 화면 */
+@media (max-height: 800px), (max-width: 833px) { :root { --a-sky: 84px; } }
+@media (orientation: landscape) and (max-height: 654px) {
+  :root { --a-sky: 60px; }
+  .set { grid-template-columns: repeat(3, var(--hit)); }
+  #undo { grid-column: auto; }
+}
+/* 세로 화면 */
+@media (orientation: portrait) {
+  #app { grid-template: "tools tools" auto "board board" minmax(0, 1fr) "drawer act" auto / minmax(0, 1fr) auto; }
+  #tools { display: contents; }
+  #views { grid-area: tools; padding: var(--pad); grid-template-columns: repeat(auto-fit, var(--hit)); justify-content: center; }
+  #act { grid-area: act; padding: var(--pad) var(--pad) var(--pad) 0; grid-template-columns: minmax(var(--hit), 1fr); align-content: center; }
+  #act .wide { grid-column: auto; }
+  #drawer .set { grid-template-columns: repeat(auto-fit, var(--hit)); justify-content: center; }
+}
+@media (orientation: portrait) and (max-width: 833px) { #views { grid-template-columns: repeat(4, var(--hit)); } }
+/* 낮은 가로 화면: 배 위는 놀이판 칸이라 달을 배 오른쪽에. 카드가 펼쳐진 동안에는 카드 줄의 달이 대신한다 */
+@media (orientation: landscape) and (max-height: 760px) {
+  #moonup { left: calc(var(--pad) + 206px); bottom: var(--pad); }
+  #board:has(#deal:not([hidden])) #moonup { visibility: hidden; }
+}
